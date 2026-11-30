@@ -1288,6 +1288,70 @@ fn mihomo_openvpn_import_preserves_authentication_and_inline_material() {
 }
 
 #[test]
+fn mihomo_known_non_node_protocols_report_specific_safe_skip_reason() {
+    let yaml = r#"proxies:
+  - {name: awg, type: amneziawg, server: awg.fixture.invalid, port: 51820}
+  - {name: dns, type: dnstt, server: dns.fixture.invalid, port: 443}
+  - {name: vay, type: vaydns, server: vay.fixture.invalid, port: 443}
+  - {name: master, type: masterdns, server: master.fixture.invalid, port: 443}
+  - {name: tailscale, type: tailscale}
+  - {name: zero, type: zerotier}
+  - {name: easy, type: easytier}
+  - {name: shadow, type: shadowtls, server: shadow.fixture.invalid, port: 443}
+"#;
+    let parsed = mihomo::parse_profile_detailed(yaml).unwrap();
+    assert!(parsed.nodes.is_empty());
+    assert_eq!(parsed.skipped.len(), 8);
+    assert!(
+        parsed
+            .skipped
+            .iter()
+            .all(|entry| entry.reason.contains("requires chained outbounds"))
+    );
+}
+
+#[test]
+fn mihomo_tls_extension_maps_reject_invalid_or_unknown_fields() {
+    let yaml = r#"proxies:
+  - name: bad-shadow-version
+    type: vless
+    server: bad-shadow.fixture.invalid
+    port: 443
+    uuid: 11111111-1111-4111-8111-111111111121
+    tls: true
+    shadow-tls-opts:
+      version: 4
+      password: synthetic-password
+  - name: bad-restls-hint
+    type: trojan
+    server: bad-restls.fixture.invalid
+    port: 443
+    password: synthetic-password
+    tls: true
+    restls-opts:
+      password: synthetic-password
+      version-hint: tls14
+  - name: bad-jls-missing-user
+    type: vmess
+    server: bad-jls.fixture.invalid
+    port: 443
+    uuid: 11111111-1111-4111-8111-111111111122
+    cipher: auto
+    tls: true
+    jls-opts:
+      password: synthetic-password
+"#;
+    let parsed = mihomo::parse_profile_detailed(yaml).unwrap();
+    assert_eq!(parsed.nodes.len(), 3);
+    assert!(parsed.skipped.is_empty());
+    for node in &parsed.nodes {
+        let compatibility = adapter(CoreId::Mihomo).compatibility(node);
+        assert!(!compatibility.is_supported());
+        assert!(compatibility.reason.is_some());
+    }
+}
+
+#[test]
 fn mihomo_vless_vmess_trojan_tls_extensions_are_preserved_and_core_scoped() {
     let yaml = r#"proxies:
   - name: vless-shadow-tls

@@ -98,6 +98,20 @@ fn skip_reason(value: &Value) -> &'static str {
     else {
         return "proxy entry is missing a valid type";
     };
+    if matches!(
+        kind.to_ascii_lowercase().as_str(),
+        "shadowtls"
+            | "amneziawg"
+            | "dnstt"
+            | "vaydns"
+            | "masterdns"
+            | "openconnect"
+            | "tailscale"
+            | "zerotier"
+            | "easytier"
+    ) {
+        return "protocol requires chained outbounds, overlay state, a separate VPN client, or custom core support not represented by a standalone proxy node";
+    }
     if !matches!(
         kind.to_ascii_lowercase().as_str(),
         "vless"
