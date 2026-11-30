@@ -48,13 +48,14 @@ All passed according to the user's local output.
 
 ## Next sequence
 
-1. Run the separately documented, user-controlled real-network benchmark smoke test using one known-good node and one managed core. The ordinary test suite remains offline.
-2. Review the real measurements and failure diagnostics before changing benchmark methodology.
-3. Implement the approved Quick and Accurate benchmark profiles in separate batches, then add offline tests for their settings, accounting, and persistence.
+1. Finish the bounded import-compatibility work and run the full local offline verification suite. Keep additional protocols and full native-profile preservation as separate scope decisions.
+2. Complete the separately documented, user-controlled real-world benchmark comparison and review the measurements before changing methodology.
+3. After import and benchmark work is accepted, perform the maintainer's real-host TUN validation; the native supervisor is implemented but remains experimental until this is complete.
+4. Address the remaining CLI completion/prompt concentration point only when that area is next changed.
 
 ## Deliberately not included
 
 - No live core startup, public benchmark endpoint traffic, or real-data speed test in automated tests.
-- No system proxy, DNS, route, firewall, or TUN mutation. TUN activation remains disabled.
+- This maintainability pass does not perform system proxy, DNS, route, firewall, or TUN mutation. Explicit native TUN operations now exist, but remain experimental pending maintainer real-host validation.
 - No changes to the working Xray download/upload transport path.
 - No large dependency-injection framework. Add narrow runtime/repository ports only where a concrete substitution or deterministic test needs them; avoid interfaces that merely mirror one implementation.

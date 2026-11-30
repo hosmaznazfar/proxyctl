@@ -2,7 +2,7 @@
 
 > Status: baseline requirements for implementation  
 > Source of truth for behavior: this document and [PLAN.md](PLAN.md)  
-> Last updated: 2026-11-09
+> Last updated: 2026-11-28
 
 ## 1. Scope
 
@@ -15,7 +15,7 @@ The application must support URL import and management, core setup, configuratio
 - Linux-first implementation, initially targeting CachyOS/Arch Linux.
 - Rust CLI executable named `proxyctl`.
 - Managed installation and updates of external core binaries.
-- VLESS, VMess, Trojan, Shadowsocks, and Hysteria2 URL parsing.
+- VLESS, VMess, Trojan, Shadowsocks, ShadowsocksR, Hysteria v1/v2, TUIC, AnyTLS, NaiveProxy, WireGuard, Juicity, SOCKS5, and HTTP proxy parsing.
 - Embedded local database using redb.
 - Per-core compatibility validation and config generation.
 - Latency, download, and upload measurements through a proxy.
@@ -83,7 +83,7 @@ The application shall import proxy URLs from a user-supplied text file.
 Acceptance criteria:
 
 - One non-empty URL per line is accepted; blank lines and documented comment lines are ignored.
-- Supported schemes are VLESS, VMess, Trojan, Shadowsocks, and Hysteria2.
+- Supported schemes are VLESS, VMess, Trojan, Shadowsocks, ShadowsocksR, Hysteria v1/v2, TUIC, AnyTLS, NaiveProxy, WireGuard, Juicity, SOCKS5, and HTTP(S) proxy.
 - Malformed or unsupported lines are reported with line numbers and safe error descriptions.
 - A partial import reports successful, duplicate, invalid, and unsupported line counts.
 - The source file is never modified, renamed, moved, or deleted.
@@ -463,24 +463,22 @@ proxyctl tun status
 
 All commands accepting node selectors use one-based display positions, lists, inclusive `START..END` ranges, or standalone `all`. Active commands resolve against the active list; `restore` resolves against deleted-row positions (`D1`, `D2`, ...) shown by `list --include-deleted`. Persistent database IDs are never renumbered, preserving benchmark references when nodes are removed, added, or restored. Remove-all requires interactive confirmation or explicit `--yes`; restore-all selects deleted records. TUN activation is deferred and is not part of the exposed command surface.
 
-## 6. Release acceptance checklist
+## 6. Release acceptance status
 
-A release must not be considered complete until all applicable P0 requirements and the planned P1 requirements are implemented and tested.
+A release decision must be based on the following current status, not on the historical unchecked checklist that preceded implementation. Code presence, offline tests, native-core validation and real-host validation are separate evidence levels.
 
-- [ ] CLI help/version and stable command structure.
-- [ ] Typed protocol parsers with fixture coverage.
-- [ ] Import/add deduplication and source-file preservation.
-- [ ] Secret masking and restrictive local permissions.
-- [ ] Versioned redb schema and repository tests.
-- [ ] Core compatibility and config validation.
-- [ ] Verified managed core installation/update.
-- [ ] Unified, verified proxyctl self-update and managed-core update.
-- [ ] Isolated, sequential benchmark process lifecycle.
-- [ ] Three samples per metric and per compatible core.
-- [ ] Benchmark history and accurate status handling.
-- [ ] Core-independent and core-specific sorting.
-- [ ] Reports and run comparisons.
-- [ ] Dry-run, safe soft-delete, and restore.
-- [ ] Activation/stop limited to proxyctl-owned processes.
-- [ ] CI, formatting, linting, tests, and user documentation.
-- [ ] TUN safety and rollback tests before TUN is marked stable.
+| Requirement area | Current status | Release note |
+|---|---|---|
+| CLI command structure and help | Implemented | Includes node management, import, core management, benchmarking, activation and explicit TUN commands. |
+| Share-link and structured import | Implemented for bounded scope | Fourteen normalized protocols; supported JSON/YAML/SIP008/SSR forms with per-core compatibility. Additional protocols and full native-profile preservation remain out of scope. |
+| Add/deduplicate/list/show/remove/restore | Implemented | redb persistence retains stable record IDs and benchmark references. |
+| Secret masking and local file safety | Implemented | Keep regression coverage for diagnostics, debug output and permissions. |
+| Core compatibility/config generation | Implemented | Per-core compatibility is explicit; native binary validation requires installed managed cores. |
+| Managed core setup/update and application update | Implemented | Release readiness still requires a real managed-core installation/update check on the target system. |
+| Benchmark lifecycle, samples, history, sorting and reports | Implemented | Offline tests cover orchestration and persistence; real-world comparison remains a separate maintainer task. |
+| Prune and soft-delete/restore | Implemented | Dry-run and explicit apply behavior are available. |
+| Loopback activation and stop | Implemented | Validate against installed managed cores on the target host. |
+| Native TUN lifecycle | Implemented, experimental | Native supervisor, journaled kernel mutation, readiness and recovery exist; real-host IPv4/IPv6, DNS, firewall, crash, shutdown and cleanup validation is still required before stable status. |
+| Local verification | Maintainer-run | Formatting, tests, Clippy and release build run locally; no GitHub Actions CI is used by project policy. |
+
+Before release, complete all applicable local checks in `docs/DEVELOPMENT.md`, the real-world benchmark comparison in `docs/BENCHMARK_REAL_WORLD_VALIDATION.md`, and the explicit TUN host-validation stage if TUN is included in the release. Do not mark TUN stable based only on offline tests.

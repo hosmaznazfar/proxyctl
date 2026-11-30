@@ -1,9 +1,9 @@
 # Architecture and SOLID review
 
-> Review date: 2026-11-17  
-> Scope: current `main` source after architecture refactor Phase 2  
-> Method: static source/module-boundary review plus user-reported local verification  
-> Verification: `cargo fmt --all -- --check`, strict Clippy, locked tests, and locked release build were reported passing by the user. This review does not claim independent execution.
+> Review date: 2026-11-28
+> Scope: current `main` source after architecture refactor Phase 2, plus current import changes
+> Method: static source/module-boundary review and local verification on CachyOS
+> Verification: formatting, 787 library tests, 11 import end-to-end tests, one core-launcher integration test, strict Clippy, release binary build, and `git diff --check` passed. One opt-in native-core validation test was ignored because the three managed core binaries are not installed. No privileged TUN host test was run.
 
 ## Executive assessment
 
@@ -60,7 +60,7 @@ No critical SOLID violation was found that justifies a broad rewrite before real
 - Updater metadata/artifact requests have explicit time and byte limits; staged executable validation uses the bounded runner.
 - Benchmark process startup/readiness, child cleanup, HTTP request deadlines, response caps, sample status mapping, and bounded concurrency have distinct test seams.
 - The HTTP measurement client is cohesive as one benchmark transport component. Its latency/download/upload methods share endpoint validation, local proxy configuration, deadlines, and failure classification; splitting it merely to reduce line count would weaken cohesion.
-- The TUN implementation remains offline scaffolding. Kernel mutation, privilege execution, detached recovery, and live readiness are not complete; the CLI exposes status only and activation remains gated.
+- The TUN implementation has advanced beyond the earlier offline scaffolding: new sessions use the single-executable privileged native supervisor, persistent generation-owned TUN devices, journaled kernel transactions, exact core process identity, end-to-end readiness, cleanup and recovery. The CLI exposes explicit `tun start`/`tun stop` operations. It remains experimental until the maintainer validates real traffic, DNS, firewall preservation, crash recovery, shutdown and cleanup on the target host; unit tests are not sufficient to mark it stable.
 - Existing Xray transfer behavior is a regression baseline and should not be refactored during unrelated architecture work.
 
 ## Prioritized follow-up
@@ -68,7 +68,7 @@ No critical SOLID violation was found that justifies a broad rewrite before real
 | Priority | Area | Recommended action | Timing |
 |---|---|---|---|
 | P1 | Database | **Completed 2026-11-17:** benchmark run/sample/history persistence moved to `database/benchmarks.rs`; public API, schema, and transaction behavior preserved | Verified by user-run checks pending |
-| P2 | TUN kernel backend | Implement privileged exact-identity rtnetlink operations and compare-and-delete using the journal store | Before enabling TUN |
+| P2 | TUN host validation | Validate the implemented native supervisor and journaled kernel lifecycle against the real-host matrix; retain experimental status until accepted | Before marking TUN stable |
 | P2 | CLI | Move completion generation/installation and interactive prompts out of command-definition module | When next changing CLI completion/setup |
 | P3 | Activation | Consider extracting persisted runtime-state encoding/atomic writes if more activation features are added | Before expanding activation |
 | P3 | Benchmark | Keep current HTTP client cohesive; split only if a new transport backend or independent measurement policy is introduced | No immediate change |
@@ -76,24 +76,30 @@ No critical SOLID violation was found that justifies a broad rewrite before real
 
 ## Recommended next work
 
-1. Complete any remaining real-world benchmark comparison using the separate validation runbook; keep it user-run and isolated from the offline test suite.
-2. Implement a concrete Linux kernel backend that can inspect and mutate only exact Proxyctl-owned resources, using durable journal intents and atomic compare-and-delete.
-3. Move shell-completion installation/generation and interactive prompts out of `cli/mod.rs` when that CLI support area is next changed.
-4. Keep activation runtime-state extraction deferred until activation grows; do not broaden the current database refactor.
+1. Finish the current import compatibility hardening and local verification; preserve the explicit fourteen-protocol scope and per-core rejection semantics.
+2. Complete the separate user-run real-world benchmark comparison using the validation runbook.
+3. Have the maintainer perform the native TUN real-host validation matrix before TUN is considered stable.
+4. Move shell-completion installation/generation and interactive prompts out of `cli/mod.rs` when that CLI support area is next changed.
+5. Keep activation runtime-state extraction deferred until activation grows; do not broaden the current database refactor.
 
 ## Non-goals
 
 - No broad rewrite, generic plugin architecture, async-runtime migration, or dependency-injection framework.
 - No benchmark transport rewrite based only on file size.
-- No real TUN activation, system proxy, DNS, route, or firewall changes.
+- No TUN host mutation is performed as part of this architecture review or ordinary verification; explicit TUN operations exist but remain experimental pending maintainer validation.
 - No weakening of compatibility checks or secret masking.
 
 
-## TUN integration review checkpoint — 2026-11-20
+## TUN integration review checkpoint — superseded 2026-11-28
 
-Draft orchestration has advanced with monitor-current and request-validation entrypoints, but the architecture remains intentionally gated. The public activation service is not wired to these APIs, the broker-retained exclusive TUN descriptor is not demonstrably attached by the native core adapters, live readiness/traffic evidence is not composed into start, and the recovery supervisor is not independent of CLI lifetime. The next implementation work must establish an adapter/device attachment contract before connecting activation. Do not treat façade additions or request tests as evidence of dataplane functionality.
+The 2026-11-20 checkpoint below described an earlier draft state and is superseded by the current native supervisor implementation. It is retained as historical review context, not as a statement of current activation wiring.
 
+### Current implementation status
 
-## Attachment contract review
+- New TUN sessions are started by the single-executable privileged native supervisor, not the retired helper/systemd startup path.
+- sing-box, Xray and Mihomo native configurations use the generation-owned persistent TUN device.
+- The supervisor owns the direct core child, validates executable/process identity, captures a host baseline, applies journaled kernel changes, gates Running on readiness, and performs journaled cleanup/recovery.
+- Legacy helper/broker/systemd modules remain for compatibility and exact legacy-session recovery only.
+- Real-host validation remains outstanding. In particular, test IPv4/IPv6 dataplane traffic, DNS and firewall preservation, core/supervisor crashes, abrupt termination, reboot/shutdown and compare-and-delete behavior before marking TUN stable.
 
-A structural descriptor-attachment evidence type and activation/process binding validator are now available in draft code. This creates an explicit seam for future adapter integration, but is caller-provided evidence and is not independent fd-transfer confirmation. The raw façade method is not yet removed or restricted, so public activation gating remains mandatory until adapters, service wiring, and evidence capture are implemented and reviewed.
+Static source review and offline tests cannot establish that the host's network stack is safe under every failure mode. The maintainer will perform the explicit host-validation stage after import compatibility work.

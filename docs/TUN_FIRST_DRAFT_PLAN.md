@@ -1,5 +1,6 @@
 # Proxyctl TUN — first-draft implementation plan
 
+> **Historical plan — superseded 2026-11-28.** This document records the earlier draft architecture and must not be used as the current implementation status. The single-executable native persistent-device supervisor is now wired for sing-box, Mihomo and Xray, including `proxyctl tun start/stop`, `proxyctl use --tun`, readiness, journaled cleanup and explicit recovery. See the current status at the top of `docs/TUN_DESIGN.md` and the roadmap in `docs/PLAN.md`. TUN remains experimental pending maintainer real-host validation; automatic reboot-time recovery is not implemented.
 > **Execution priority:** integrate working feature code first. Defer broad tests, edge-case matrices, and fault-injection until the first functional draft is connected.
 > **Safety floor:** exact ownership, bounded operations, rollback, and fail-closed behavior for ambiguous resources remain mandatory. Development must not mutate the user's host network.
 > **Status:** activation remains gated. Phases 1–3 are not complete.

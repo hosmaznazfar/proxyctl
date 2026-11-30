@@ -25,7 +25,7 @@ proxyctl cores
 proxyctl config
 ```
 
-Use only Proxyctl-managed core binaries. Do not start Throne, v2rayN, or V2rayA at the same time as a Proxyctl-managed core during a comparison. Do not use TUN mode; TUN activation remains disabled.
+Use only Proxyctl-managed core binaries. Do not start Throne, v2rayN, or V2rayA at the same time as a Proxyctl-managed core during a comparison. Do not use TUN mode; TUN activation is implemented but remains experimental pending maintainer real-host validation; do not use TUN mode during benchmark comparisons.
 
 ## 2. Endpoint selection and measurement profiles
 
