@@ -2,6 +2,10 @@
 
 pub mod benchmark;
 pub mod cli;
+mod cli_commands;
+mod cli_presentation;
+mod cli_support;
+mod cli_table;
 pub mod cores;
 pub mod database;
 pub mod domain;

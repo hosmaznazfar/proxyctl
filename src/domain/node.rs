@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use super::{Protocol, SecretString};
+use super::{protocol::Protocol, secret::SecretString};
 
 /// One source option, retained in order and without collapsing repeated query keys.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]

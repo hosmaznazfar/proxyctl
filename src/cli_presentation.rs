@@ -7,13 +7,13 @@ use crate::{
     cores::CoreId,
     database::NodeRecord,
     services::{
-        reporting,
+        nodes, reporting,
         sorting::{self, SortMetric},
     },
 };
 
-use super::table::{self, Separator};
-use super::*;
+use crate::cli_table as table;
+use crate::cli_table::Separator;
 
 pub(super) fn print_display_config(config: &crate::services::display_config::DisplayConfig) {
     use crate::services::display_config::DisplayProfile;
@@ -888,6 +888,7 @@ pub(super) fn safe_field(value: &str, max_chars: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
     use crate::{
         domain::{BenchmarkMetric, BenchmarkSampleStatus},
         services::reporting::{FailedTransferDetail, FailureCount, MetricSummary},

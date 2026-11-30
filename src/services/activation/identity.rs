@@ -9,7 +9,8 @@ use std::{
 
 use anyhow::ensure;
 
-use super::POLL;
+pub(super) const WAIT: Duration = Duration::from_secs(10);
+const IDENTITY_POLL: Duration = Duration::from_millis(100);
 
 #[cfg(target_os = "linux")]
 pub(super) fn start_ticks(pid: u32) -> Option<u64> {
@@ -41,7 +42,7 @@ pub(super) fn await_identity(pid: u32, expected: &Path, timeout: Duration) -> an
             start.elapsed() < timeout,
             "could not verify the managed process identity"
         );
-        thread::sleep(POLL);
+        thread::sleep(IDENTITY_POLL);
     }
 }
 #[cfg(target_os = "linux")]
@@ -64,14 +65,14 @@ pub(super) fn await_listener(
             start.elapsed() < timeout,
             "managed core did not open its loopback listener"
         );
-        thread::sleep(POLL);
+        thread::sleep(IDENTITY_POLL);
     }
 }
 #[cfg(target_os = "linux")]
 pub(super) fn wait_exit(pid: u32, ticks: u64, timeout: Duration) {
     let start = Instant::now();
     while start_ticks(pid) == Some(ticks) && start.elapsed() < timeout {
-        thread::sleep(POLL);
+        thread::sleep(IDENTITY_POLL);
     }
 }
 #[cfg(target_os = "linux")]

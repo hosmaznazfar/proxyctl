@@ -1,52 +1,24 @@
 //! Linux TUN recovery helpers retained for safely stopping legacy generations.
-use super::*;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+    time::Duration,
+};
+
+use anyhow::{Context, ensure};
+
+use super::{
+    identity::{WAIT, await_identity, matches_process, wait_exit},
+    state::{ActiveProcess, TunBaseline},
+    system::find_program,
+};
 
 #[cfg(target_os = "linux")]
 pub(super) struct TunStopContext {
     sudo: PathBuf,
     systemctl: PathBuf,
     unit: String,
-}
-
-pub(super) fn ip_json_snapshot(arguments: &[&str]) -> anyhow::Result<Vec<String>> {
-    let ip = find_program("ip")?;
-    let output = Command::new(ip)
-        .args(arguments)
-        .output()
-        .context("could not inspect Linux route tables")?;
-    ensure!(
-        output.status.success(),
-        "could not capture the complete Linux route/rule baseline; TUN activation was not started"
-    );
-    let mut value: serde_json::Value = serde_json::from_slice(&output.stdout)
-        .context("iproute2 returned an invalid JSON route/rule snapshot")?;
-    let entries = value
-        .as_array_mut()
-        .context("iproute2 route/rule snapshot was not a JSON array")?;
-    // IPv6 route lifetimes count down continuously; they are not route-ownership changes.
-    for entry in entries.iter_mut() {
-        if let Some(object) = entry.as_object_mut() {
-            object.remove("expires");
-        }
-    }
-    let mut snapshot = entries
-        .iter()
-        .map(serde_json::to_string)
-        .collect::<Result<Vec<_>, _>>()?;
-    snapshot.sort();
-    Ok(snapshot)
-}
-
-pub(super) fn find_program(name: &str) -> anyhow::Result<PathBuf> {
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    for directory in std::env::split_paths(&path) {
-        let candidate = directory.join(name);
-        if candidate.is_file() {
-            return fs::canonicalize(candidate)
-                .with_context(|| format!("could not resolve required utility {name}"));
-        }
-    }
-    anyhow::bail!("required utility {name} was not found in PATH")
 }
 
 pub(super) fn systemd_property(context: &TunStopContext, property: &str) -> anyhow::Result<String> {

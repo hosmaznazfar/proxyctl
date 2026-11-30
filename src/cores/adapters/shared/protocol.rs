@@ -2,8 +2,9 @@ use crate::domain::{Protocol, ProxyNode, TransportKind};
 use base64::{Engine as _, engine::general_purpose};
 
 use super::{
-    alpn_protocols, normalize_transport, option_string, reject_unknown_options,
-    validate_string_options,
+    options::{option_string, reject_unknown_options, validate_string_options},
+    tls::alpn_protocols,
+    transport::normalize_transport,
 };
 
 fn vmess_alter_id(node: &ProxyNode) -> Result<Option<u32>, String> {

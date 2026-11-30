@@ -86,6 +86,8 @@ These entries are reported with a specific safe skip reason. They are not claime
 
 ## Field and fidelity gaps
 
+Import diagnostics also include secret-safe security warnings for recognized account/device identifiers, credential/key material, private IP endpoints, weakened TLS verification and per-core incompatibilities. Human-facing warnings describe the potential consequence; `--developer-details` adds option-key names or fixed adapter reasons, never imported values. Structured profiles identify the affected parsed node within the profile rather than mislabeling every warning as line 1. See `docs/IMPORT_FORMATS.md` for the warning contract and detection limits.
+
 Even for the twenty-two currently modeled protocols, Proxyctl is not a complete native-profile importer:
 
 - Structured sing-box/Xray/Mihomo fields are mapped only where explicit normalization exists. Unknown or unsupported nested structures may cause an entry to be skipped.

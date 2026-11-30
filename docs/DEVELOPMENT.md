@@ -13,6 +13,19 @@ Proxyctl does not use GitHub Actions for continuous integration. All formatting,
 
 This is a project-level, strict instruction and takes precedence over generic repository automation conventions.
 
+## Source modularity boundaries
+
+The source tree keeps orchestration facades thin and groups implementation by responsibility:
+
+- `src/cli/` owns command dispatch and handlers; root-level `cli_commands`, `cli_presentation`, `cli_support` and `cli_table` modules separate command definitions, rendering, shared helpers and tables.
+- `src/cores/adapters/contract.rs` defines adapter contracts; `shared/` contains focused protocol, transport, TLS, option and capability conversion helpers.
+- `src/services/benchmark/context.rs` owns shared benchmark execution context; probes and samples remain separate.
+- `src/parser/structured/` separates common extraction from sing-box and Xray JSON decoding; `src/parser/mihomo/` separates YAML mechanics, limits, common normalization and proxy mapping.
+- `src/tun/readiness/` separates listener, evidence, traffic, routing, SOCKS and orchestration checks.
+- `src/services/activation/` separates process identity, state, host utilities, TUN runtime and TUN handoff/recovery coordination from the activation facade.
+
+Prefer direct sibling-module imports over facade re-exports for internal dependencies when that avoids dependency cycles. Keep public re-exports at module boundaries for stable callers. Run `cgr sync` and `cgr cycles` after structural changes; zero import cycles is a required architecture check, not a substitute for behavior tests.
+
 ## Local verification
 
 Run the relevant checks from the repository root on the maintainer's machine. The standard Rust quality checks are:

@@ -31,8 +31,9 @@ SIP008 plugin strings are preserved for per-core validation, Mihomo merge-sequen
 
 ## Targeted maintainability follow-ups
 
-- Consider moving shell completion generation/installation and interactive prompts out of `src/cli/mod.rs` when that area is next changed.
-- Consider extracting activation runtime-state persistence only if `src/services/activation.rs` continues to grow.
+- CLI command definitions, presentation, shared support and table rendering are separated into focused modules; handler dispatch remains in `src/cli/handlers.rs`.
+- Adapter contracts/shared conversion helpers, benchmark context, structured JSON parsing, Mihomo YAML parsing, TUN readiness probes, activation identity/runtime utilities, and TUN handoff/recovery coordination now have dedicated modules. Keep future changes within those boundaries rather than reintroducing cross-module imports or oversized facades.
+- The activation facade still owns lifecycle orchestration and TUN handoff coordination; only extract further when a cohesive boundary can be preserved without widening internal APIs.
 - Keep the current static core adapter dispatch; do not add a generic plugin or dependency-injection framework without a concrete second implementation.
 
 ## Local verification policy

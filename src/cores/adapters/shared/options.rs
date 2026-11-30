@@ -2,7 +2,7 @@ use serde_json::{Map, Value};
 
 use crate::domain::{Protocol, ProxyNode};
 
-use super::ShadowsocksPlugin;
+use super::types::ShadowsocksPlugin;
 
 pub(crate) fn option_string<'a>(node: &'a ProxyNode, key: &str) -> Option<&'a str> {
     node.option(key)

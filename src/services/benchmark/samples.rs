@@ -7,7 +7,7 @@ use crate::{
     domain::{BenchmarkMetric, BenchmarkSample, BenchmarkSampleStatus},
 };
 
-use super::{CANCELLED, SampleContext};
+use super::context::{CANCELLED, SampleContext};
 
 pub(super) fn status_for_failure(failure: MeasurementFailure) -> BenchmarkSampleStatus {
     match failure {

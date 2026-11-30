@@ -3,8 +3,11 @@
 use crate::domain::{Protocol, ProxyNode, TransportKind};
 
 use super::{
-    Compatibility, normalize_transport, option_string, reality_options, shadowsocks_plugin,
-    tls_options, validate_common,
+    options::{option_string, shadowsocks_plugin},
+    protocol::validate_common,
+    tls::{reality_options, tls_options},
+    transport::normalize_transport,
+    types::Compatibility,
 };
 
 #[derive(Clone, Copy, Debug)]

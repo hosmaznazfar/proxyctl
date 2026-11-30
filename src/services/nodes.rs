@@ -22,7 +22,7 @@ pub struct ImportSummary {
 
 #[derive(Debug)]
 pub struct ImportLineWarning {
-    pub line_number: usize,
+    pub location: String,
     pub warning: super::import_warnings::ImportWarning,
 }
 
@@ -64,12 +64,12 @@ pub fn import_file(database_path: &Path, source_path: &Path) -> anyhow::Result<I
                         reason: skipped.reason.into(),
                     });
                 }
-                for node in profile.nodes {
+                for (entry_index, node) in profile.nodes.into_iter().enumerate() {
                     summary.warnings.extend(
                         super::import_warnings::analyze(&node)
                             .into_iter()
                             .map(|warning| ImportLineWarning {
-                                line_number: 1,
+                                location: format!("profile node #{}", entry_index + 1),
                                 warning,
                             }),
                     );
@@ -106,12 +106,12 @@ pub fn import_file(database_path: &Path, source_path: &Path) -> anyhow::Result<I
     if looks_like_openvpn_profile(content) {
         match crate::parser::openvpn::parse_profile(content) {
             Ok(nodes) => {
-                for node in nodes {
+                for (entry_index, node) in nodes.into_iter().enumerate() {
                     summary.warnings.extend(
                         super::import_warnings::analyze(&node)
                             .into_iter()
                             .map(|warning| ImportLineWarning {
-                                line_number: 1,
+                                location: format!("profile node #{}", entry_index + 1),
                                 warning,
                             }),
                     );
@@ -142,12 +142,12 @@ pub fn import_file(database_path: &Path, source_path: &Path) -> anyhow::Result<I
                         reason: skipped.reason.into(),
                     });
                 }
-                for node in profile.nodes {
+                for (entry_index, node) in profile.nodes.into_iter().enumerate() {
                     summary.warnings.extend(
                         super::import_warnings::analyze(&node)
                             .into_iter()
                             .map(|warning| ImportLineWarning {
-                                line_number: 1,
+                                location: format!("profile node #{}", entry_index + 1),
                                 warning,
                             }),
                     );
@@ -193,7 +193,7 @@ pub fn import_file(database_path: &Path, source_path: &Path) -> anyhow::Result<I
                         super::import_warnings::analyze(&node)
                             .into_iter()
                             .map(|warning| ImportLineWarning {
-                                line_number: index + 1,
+                                location: format!("line {}", index + 1),
                                 warning,
                             }),
                     );

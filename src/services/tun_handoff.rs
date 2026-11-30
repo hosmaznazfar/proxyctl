@@ -14,7 +14,7 @@ use std::{
     time::Duration,
 };
 
-use super::activation::TunHandoffGuard;
+use super::activation::tun_handoff::TunHandoffGuard;
 use crate::tun::{
     launch_spec::LaunchSpec,
     session_record::SessionRecord,

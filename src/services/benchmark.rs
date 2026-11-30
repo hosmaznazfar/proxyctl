@@ -3,18 +3,17 @@
 use std::{
     collections::BTreeMap,
     path::Path,
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        mpsc,
-    },
+    sync::{atomic::Ordering, mpsc},
     thread,
     time::{Duration, Instant},
 };
 
 use anyhow::{Context, ensure};
 
+mod context;
 mod probes;
 mod samples;
+use context::{CANCELLED, DIRECT_TARGET, SAMPLES_PER_METRIC, SampleContext};
 #[cfg(test)]
 use probes::probe_chunks;
 use probes::{LatencyBatchEntry, execute_latency_batch, execute_tcp_ping_batch};
@@ -36,12 +35,7 @@ use crate::{
     },
 };
 
-pub(super) static CANCELLED: AtomicBool = AtomicBool::new(false);
-pub(super) const SAMPLES_PER_METRIC: u8 = 3;
 const BENCHMARK_HISTORY_LIMIT: usize = 3;
-pub(super) const DIRECT_TARGET: &str = "direct";
-pub(super) const TCP_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
-pub(super) const MAX_PROBE_CONCURRENCY: usize = 3;
 
 mod options;
 pub use options::{
@@ -322,14 +316,6 @@ fn installed_core_versions(cores: &[CoreId]) -> BTreeMap<String, String> {
                 .map(|version| (core.as_str().to_owned(), version))
         })
         .collect()
-}
-
-#[derive(Clone)]
-pub(super) struct SampleContext {
-    run_id: u64,
-    node_id: u64,
-    target: String,
-    version: Option<String>,
 }
 
 fn execute_run(

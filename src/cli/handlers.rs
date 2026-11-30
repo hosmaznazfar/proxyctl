@@ -1,7 +1,18 @@
-//! CLI command handlers. Argument definitions remain in the parent CLI module.
-use super::*;
-#[cfg(target_os = "linux")]
+//! CLI command dispatch. Argument definitions and support helpers live in sibling modules.
+use crate::{cli_commands::*, cli_presentation::*, cli_support::*};
 use anyhow::Context;
+
+use crate::{
+    database::{AddNodeOutcome, default_database_path},
+    services::{
+        node_selection::{self, NodeSelection},
+        nodes,
+        pruning::{self, PruneDecision, PruneOptions, PruneScope},
+        reporting::{self, ReportMode, ReportOptions},
+        sorting::{self, SortMetric},
+    },
+    updates::release::ReleaseChannel,
+};
 #[cfg(target_os = "linux")]
 use std::io::IsTerminal;
 
@@ -117,7 +128,7 @@ fn start_tun_from_active(foreground: bool, family_override: Option<String>) -> a
     const DEFAULT_PROBE_STATUS: u16 = 204;
 
     // Atomically verify and stop only the active loopback process before reusing its port.
-    let active = crate::services::activation::stop_active_loopback_for_tun()
+    let active = crate::services::activation::tun_handoff::stop_active_loopback_for_tun()
         .context("cannot transition the active loopback session to TUN mode")?;
 
     let spec = match crate::services::tun_preparation::prepare_launch_spec(
@@ -134,7 +145,7 @@ fn start_tun_from_active(foreground: bool, family_override: Option<String>) -> a
     ) {
         Ok(spec) => spec,
         Err(error) => {
-            return match crate::services::activation::restore_previous_loopback_if_any() {
+            return match crate::services::activation::tun_handoff::restore_previous_loopback_if_any() {
                 Ok(true) => Err(error).context(
                     "TUN preparation failed; the original loopback session was restored",
                 ),
@@ -148,19 +159,19 @@ fn start_tun_from_active(foreground: bool, family_override: Option<String>) -> a
         }
     };
 
-    let handoff_guard = match crate::services::activation::begin_tun_session_handoff(
+    let handoff_guard = match crate::services::activation::tun_handoff::begin_tun_session_handoff(
         &spec.activation_id,
         spec.generation,
         true,
     ) {
         Ok(guard) => guard,
         Err(error) => {
-            if crate::services::activation::has_pending_tun_session()? {
+            if crate::services::activation::tun_handoff::has_pending_tun_session()? {
                 return Err(error).context(
                     "another TUN handoff won the session marker; preserving the previous loopback marker for explicit recovery",
                 );
             }
-            return match crate::services::activation::restore_previous_loopback_if_any() {
+            return match crate::services::activation::tun_handoff::restore_previous_loopback_if_any() {
                 Ok(true) => Err(error).context(
                     "could not reserve the TUN handoff; the original loopback session was restored",
                 ),
@@ -177,8 +188,8 @@ fn start_tun_from_active(foreground: bool, family_override: Option<String>) -> a
     match crate::services::tun_handoff::request_supervisor_session(&spec, handoff_guard) {
         Ok(session) => {
             if foreground {
-                crate::services::activation::clear_tun_session_marker()?;
-                let restored = crate::services::activation::restore_previous_loopback_if_any()
+                crate::services::activation::tun_handoff::clear_tun_session_marker()?;
+                let restored = crate::services::activation::tun_handoff::restore_previous_loopback_if_any()
                     .context("foreground TUN session ended but the original loopback session could not be restored")?;
                 if restored {
                     println!(
@@ -208,8 +219,8 @@ fn start_tun_from_active(foreground: bool, family_override: Option<String>) -> a
                     "TUN transition failed and privileged recovery also failed ({recovery_error:#}); the original loopback session was not restarted to avoid conflicting network state"
                 ));
             }
-            crate::services::activation::clear_tun_session_marker()?;
-            match crate::services::activation::restore_previous_loopback_if_any() {
+            crate::services::activation::tun_handoff::clear_tun_session_marker()?;
+            match crate::services::activation::tun_handoff::restore_previous_loopback_if_any() {
                 Ok(true) => Err(error).context(
                     "TUN transition failed; privileged recovery completed and the original loopback session was restored",
                 ),
@@ -404,13 +415,14 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
                 TunCommand::Stop => {
                     #[cfg(target_os = "linux")]
                     {
-                        let stop_guard = crate::services::activation::acquire_tun_stop_guard()?;
+                        let stop_guard =
+                            crate::services::activation::tun_handoff::acquire_tun_stop_guard()?;
                         crate::services::tun_handoff::request_supervisor_recovery()?;
-                        crate::services::activation::clear_tun_session_marker_with_guard(
+                        crate::services::activation::tun_handoff::clear_tun_session_marker_with_guard(
                             &stop_guard,
                         )?;
                         drop(stop_guard);
-                        if crate::services::activation::restore_previous_loopback_if_any()? {
+                        if crate::services::activation::tun_handoff::restore_previous_loopback_if_any()? {
                             println!("Restored the previous loopback proxy session.");
                         }
                         return Ok(());
@@ -421,10 +433,10 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
                 TunCommand::Status => {}
             }
             crate::tun::inspect()?.print();
-            if crate::services::activation::has_pending_tun_session()? {
+            if crate::services::activation::tun_handoff::has_pending_tun_session()? {
                 println!("Privileged TUN session marker: present (active or recovery pending).");
             }
-            if crate::services::activation::has_pending_previous_loopback()? {
+            if crate::services::activation::tun_handoff::has_pending_previous_loopback()? {
                 println!("Previous loopback session: saved for restoration after TUN stop.");
             }
             let manager = crate::tun::service_manager::ServiceManager::detect();
@@ -483,8 +495,9 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
                 #[cfg(target_os = "linux")]
                 {
                     anyhow::ensure!(
-                        !crate::services::activation::has_pending_previous_loopback()?
-                            && !crate::services::activation::has_pending_tun_session()?,
+                        !crate::services::activation::tun_handoff::has_pending_previous_loopback()?
+                            && !crate::services::activation::tun_handoff::has_pending_tun_session(
+                            )?,
                         "a previous TUN session or loopback restoration is pending; run 'proxyctl tun stop' before starting another TUN session"
                     );
                     let listen_port = match port {
@@ -503,11 +516,12 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
                             .map(str::parse::<crate::tun::address_family::TunAddressFamily>)
                             .transpose()?,
                     )?;
-                    let handoff_guard = crate::services::activation::begin_tun_session_handoff(
-                        &spec.activation_id,
-                        spec.generation,
-                        false,
-                    )?;
+                    let handoff_guard =
+                        crate::services::activation::tun_handoff::begin_tun_session_handoff(
+                            &spec.activation_id,
+                            spec.generation,
+                            false,
+                        )?;
                     let session = match crate::services::tun_handoff::request_supervisor_session(
                         &spec,
                         handoff_guard,
@@ -521,8 +535,8 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
                                     "TUN startup failed and privileged recovery also failed ({recovery_error:#}); durable evidence may require manual recovery"
                                 ));
                             }
-                            crate::services::activation::clear_tun_session_marker()?;
-                            return match crate::services::activation::restore_previous_loopback_if_any() {
+                            crate::services::activation::tun_handoff::clear_tun_session_marker()?;
+                            return match crate::services::activation::tun_handoff::restore_previous_loopback_if_any() {
                                 Ok(true) => Err(error).context(
                                     "TUN startup failed; privileged recovery completed and the previous loopback session was restored",
                                 ),
@@ -536,7 +550,7 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
                         }
                     };
                     if foreground {
-                        crate::services::activation::clear_tun_session_marker()?;
+                        crate::services::activation::tun_handoff::clear_tun_session_marker()?;
                         println!(
                             "Foreground TUN session for node #{} with {} has exited (activation {}).",
                             stable_id, core, session.activation_id
@@ -641,16 +655,21 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
         Command::Stop => {
             #[cfg(target_os = "linux")]
             {
-                let stop_guard = crate::services::activation::acquire_tun_stop_guard()?;
-                let tun_pending = crate::services::activation::has_pending_tun_session()?
-                    || crate::services::activation::has_pending_previous_loopback()?;
+                let stop_guard =
+                    crate::services::activation::tun_handoff::acquire_tun_stop_guard()?;
+                let tun_pending =
+                    crate::services::activation::tun_handoff::has_pending_tun_session()?
+                        || crate::services::activation::tun_handoff::has_pending_previous_loopback(
+                        )?;
                 if tun_pending {
                     // Native TUN manifests are owned by the single-executable supervisor.
                     // Do not route this path through activation::stop(), whose compatibility
                     // branch is reserved for legacy helper-managed generations.
                     crate::services::tun_handoff::request_supervisor_recovery()?;
-                    crate::services::activation::clear_tun_session_marker_with_guard(&stop_guard)?;
-                    crate::services::activation::discard_previous_loopback_marker_with_guard(
+                    crate::services::activation::tun_handoff::clear_tun_session_marker_with_guard(
+                        &stop_guard,
+                    )?;
+                    crate::services::activation::tun_handoff::discard_previous_loopback_marker_with_guard(
                         &stop_guard,
                     )?;
                     return Ok(());
@@ -752,14 +771,14 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
         } => {
             let summary = nodes::import_file(&database_path, &file)?;
             println!(
-                "Import complete: {} added, {} duplicates, {} invalid.",
-                summary.added, summary.duplicates, summary.invalid
+                "Import complete: {} added, {} duplicates, {} invalid, {} warnings.",
+                summary.added,
+                summary.duplicates,
+                summary.invalid,
+                summary.warnings.len()
             );
             for item in summary.warnings {
-                eprintln!(
-                    "Line {}: Warning: {}",
-                    item.line_number, item.warning.message
-                );
+                eprintln!("{}: Warning: {}", item.location, item.warning.message);
                 if developer_details {
                     eprintln!("  Detail: {}", item.warning.developer_detail);
                 }

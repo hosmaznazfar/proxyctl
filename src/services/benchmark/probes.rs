@@ -19,8 +19,10 @@ use crate::{
 };
 
 use super::{
-    CANCELLED, DIRECT_TARGET, MAX_PROBE_CONCURRENCY, SAMPLES_PER_METRIC, SampleContext,
-    TCP_CONNECT_TIMEOUT,
+    context::{
+        CANCELLED, DIRECT_TARGET, MAX_PROBE_CONCURRENCY, SAMPLES_PER_METRIC, SampleContext,
+        TCP_CONNECT_TIMEOUT,
+    },
     samples::{failed_sample, persist_sample, status_for_failure, successful_sample},
 };
 

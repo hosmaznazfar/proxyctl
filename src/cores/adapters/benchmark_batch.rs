@@ -9,18 +9,9 @@ use std::collections::HashSet;
 use anyhow::{Context, ensure};
 use serde_json::Value;
 
-use crate::domain::{BenchmarkProxyType, ProxyNode};
+use crate::domain::ProxyNode;
 
-use super::CoreAdapter;
-
-/// One independently routed node in a temporary benchmark batch.
-#[derive(Clone, Copy)]
-pub struct BenchmarkTarget<'a> {
-    pub node_id: u64,
-    pub node: &'a ProxyNode,
-    pub listen_port: u16,
-    pub proxy_type: BenchmarkProxyType,
-}
+use super::contract::{BenchmarkTarget, CoreAdapter};
 
 pub(super) fn validate_targets<A: CoreAdapter + ?Sized>(
     adapter: &A,
@@ -71,6 +62,7 @@ mod tests {
     use super::*;
     use crate::{
         cores::{CoreId, adapters::adapter},
+        domain::BenchmarkProxyType,
         parser::parse_proxy_url,
     };
 

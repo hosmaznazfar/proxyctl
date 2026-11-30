@@ -2,7 +2,7 @@ use serde_json::{Map, Value};
 
 use crate::domain::{Protocol, ProxyNode};
 
-use super::option_string;
+use super::options::option_string;
 
 /// ClientHello fingerprints accepted by v2rayN's fingerprint selector.
 const CLIENT_FINGERPRINTS: &[&str] = &[

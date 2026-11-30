@@ -1,5 +1,5 @@
 //! Private filesystem layout for proxyctl-managed core binaries.
-use super::CoreId;
+use super::catalog::CoreId;
 use crate::database::default_database_path;
 use anyhow::Context;
 use std::path::{Path, PathBuf};
