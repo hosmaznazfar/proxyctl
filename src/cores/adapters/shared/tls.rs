@@ -143,7 +143,12 @@ fn vmess_tls_mode(node: &ProxyNode) -> Result<Option<String>, String> {
             _ => Err("VMess TLS option must be a string or boolean".into()),
         };
     }
-    Ok(option_string(node, "tls").map(str::to_ascii_lowercase))
+    if let Some(value) = option_string(node, "tls") {
+        return Ok(Some(value.to_ascii_lowercase()));
+    }
+    Ok(option_string(node, "security")
+        .filter(|value| ["tls", "reality", "none"].contains(value))
+        .map(str::to_ascii_lowercase))
 }
 
 /// Normalize client-side REALITY options without conflating them with ordinary TLS.

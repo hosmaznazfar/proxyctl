@@ -29,6 +29,7 @@ pub(crate) struct CoreCapabilities {
     pub(crate) juicity: bool,
     pub(crate) snell: bool,
     pub(crate) snell_extended_obfs: bool,
+    pub(crate) mihomo_tls_extensions: bool,
     pub(crate) ssh: bool,
     pub(crate) mieru: bool,
     pub(crate) trusttunnel: bool,
@@ -146,6 +147,15 @@ pub(crate) fn validate_for_core(
     {
         return Err(Compatibility::unsupported(format!(
             "{core} does not implement Snell advanced obfuscation"
+        )));
+    }
+    if ["shadow_tls_opts", "restls_opts", "jls_opts"]
+        .iter()
+        .any(|key| node.option(key).is_some())
+        && !capabilities.mihomo_tls_extensions
+    {
+        return Err(Compatibility::unsupported(format!(
+            "{core} does not implement Mihomo TLS extension options"
         )));
     }
     if node.protocol == Protocol::Ssh && !capabilities.ssh {

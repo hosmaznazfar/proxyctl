@@ -382,6 +382,38 @@ fn validates_native_snell_outbounds() {
 fn validates_native_mihomo_extended_protocol_outbounds() {
     use proxyctl::parser::mihomo;
     let input = r#"proxies:
+  - name: vless-shadow-tls
+    type: vless
+    server: vless-shadow.fixture.invalid
+    port: 443
+    uuid: 11111111-1111-4111-8111-111111111111
+    tls: true
+    sni: www.example.invalid
+    shadow-tls-opts:
+      version: 3
+      password: synthetic-shadow-password
+  - name: trojan-restls
+    type: trojan
+    server: trojan-restls.fixture.invalid
+    port: 443
+    password: synthetic-trojan-password
+    tls: true
+    sni: www.example.invalid
+    restls-opts:
+      password: synthetic-restls-password
+      version-hint: tls13
+      restls-script: "300?100<1,400~100"
+  - name: vmess-jls
+    type: vmess
+    server: vmess-jls.fixture.invalid
+    port: 443
+    uuid: 11111111-1111-4111-8111-111111111112
+    cipher: auto
+    tls: true
+    sni: www.example.invalid
+    jls-opts:
+      username: synthetic-jls-user
+      password: synthetic-jls-password
   - name: snell-restls
     type: snell
     server: restls.fixture.invalid

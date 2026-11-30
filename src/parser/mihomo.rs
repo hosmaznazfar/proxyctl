@@ -403,6 +403,38 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
     if let Some(value) = v.get("skip-cert-verify") {
         push_string_option(&mut entries, "insecure", Some(value));
     }
+    for (source, target, allowed) in [
+        (
+            "shadow-tls-opts",
+            "shadow_tls_opts",
+            &["version", "password"][..],
+        ),
+        (
+            "restls-opts",
+            "restls_opts",
+            &["password", "version-hint", "restls-script"][..],
+        ),
+        ("jls-opts", "jls_opts", &["username", "password"][..]),
+    ] {
+        if let Some(options) = v.get(source) {
+            if !matches!(
+                protocol,
+                Protocol::Vless | Protocol::Vmess | Protocol::Trojan
+            ) || !has_only_keys(options, allowed)
+            {
+                return None;
+            }
+            let object = options.as_mapping()?;
+            if object.is_empty() {
+                return None;
+            }
+            let normalized = serde_json::to_value(options).ok()?;
+            entries.push(OptionEntry {
+                key: target.into(),
+                value: normalized,
+            });
+        }
+    }
     if let Some(reality) = v.get("reality-opts") {
         if !has_only_keys(reality, &["public-key", "short-id", "servername"]) {
             return None;
@@ -652,6 +684,9 @@ fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         "alpn",
         "skip-cert-verify",
         "reality-opts",
+        "shadow-tls-opts",
+        "restls-opts",
+        "jls-opts",
         "client-fingerprint",
         "ws-opts",
         "grpc-opts",

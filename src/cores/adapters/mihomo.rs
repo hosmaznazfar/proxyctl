@@ -38,6 +38,7 @@ const CAPABILITIES: CoreCapabilities = CoreCapabilities {
     juicity: true,
     snell: true,
     snell_extended_obfs: true,
+    mihomo_tls_extensions: true,
     ssh: true,
     mieru: true,
     trusttunnel: true,
@@ -516,6 +517,15 @@ impl CoreAdapter for MihomoAdapter {
             proxy["plugin-opts"] = plugin.mihomo_options;
             if is_shadow_tls && let Some(fingerprint) = option_string(node, "fp") {
                 proxy["client-fingerprint"] = json!(fingerprint);
+            }
+        }
+        for (source, target) in [
+            ("shadow_tls_opts", "shadow-tls-opts"),
+            ("restls_opts", "restls-opts"),
+            ("jls_opts", "jls-opts"),
+        ] {
+            if let Some(options) = node.option(source) {
+                proxy[target] = options.clone();
             }
         }
         if let Some(flow) = option_string(node, "flow") {

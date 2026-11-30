@@ -1288,6 +1288,59 @@ fn mihomo_openvpn_import_preserves_authentication_and_inline_material() {
 }
 
 #[test]
+fn mihomo_vless_vmess_trojan_tls_extensions_are_preserved_and_core_scoped() {
+    let yaml = r#"proxies:
+  - name: vless-shadow-tls
+    type: vless
+    server: vless-shadow.fixture.invalid
+    port: 443
+    uuid: 11111111-1111-4111-8111-111111111111
+    tls: true
+    sni: www.example.invalid
+    shadow-tls-opts:
+      version: 3
+      password: synthetic-shadow-password
+  - name: trojan-restls
+    type: trojan
+    server: trojan-restls.fixture.invalid
+    port: 443
+    password: synthetic-trojan-password
+    tls: true
+    sni: www.example.invalid
+    restls-opts:
+      password: synthetic-restls-password
+      version-hint: tls13
+      restls-script: "300?100<1,400~100"
+  - name: vmess-jls
+    type: vmess
+    server: vmess-jls.fixture.invalid
+    port: 443
+    uuid: 11111111-1111-4111-8111-111111111112
+    cipher: auto
+    tls: true
+    sni: www.example.invalid
+    jls-opts:
+      username: synthetic-jls-user
+      password: synthetic-jls-password
+"#;
+    let nodes = mihomo::parse_profile(yaml).unwrap();
+    assert_eq!(nodes.len(), 3);
+    for node in &nodes {
+        let compatibility = adapter(CoreId::Mihomo).compatibility(node);
+        assert!(compatibility.is_supported(), "{:?}", compatibility.reason);
+        assert!(!adapter(CoreId::SingBox).compatibility(node).is_supported());
+        assert!(!adapter(CoreId::Xray).compatibility(node).is_supported());
+        let generated = adapter(CoreId::Mihomo).generate_config(node).unwrap();
+        let config: serde_json::Value = serde_json::from_slice(&generated.content).unwrap();
+        assert!(
+            config["proxies"][0].get("shadow-tls-opts").is_some()
+                || config["proxies"][0].get("restls-opts").is_some()
+                || config["proxies"][0].get("jls-opts").is_some()
+        );
+    }
+}
+
+#[test]
 fn mihomo_snell_restls_and_jls_obfuscation_are_preserved() {
     let yaml = r#"proxies:
   - name: snell-restls

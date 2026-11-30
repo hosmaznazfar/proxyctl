@@ -38,6 +38,7 @@ const CAPABILITIES: CoreCapabilities = CoreCapabilities {
     juicity: false,
     snell: false,
     snell_extended_obfs: false,
+    mihomo_tls_extensions: false,
     ssh: false,
     mieru: false,
     trusttunnel: false,

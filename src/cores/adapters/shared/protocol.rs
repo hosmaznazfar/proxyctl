@@ -112,6 +112,9 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         "spx",
         "mldsa65Verify",
         "extra",
+        "shadow_tls_opts",
+        "restls_opts",
+        "jls_opts",
     ];
     const VMESS_OPTIONS: &[&str] = &[
         "security",
@@ -148,6 +151,9 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         "spx",
         "mldsa65Verify",
         "extra",
+        "shadow_tls_opts",
+        "restls_opts",
+        "jls_opts",
     ];
     const TROJAN_OPTIONS: &[&str] = &[
         "security",
@@ -179,6 +185,9 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         "sid",
         "spx",
         "mldsa65Verify",
+        "shadow_tls_opts",
+        "restls_opts",
+        "jls_opts",
     ];
     const SHADOWSOCKSR_OPTIONS: &[&str] = &[
         "protocol",
@@ -757,6 +766,60 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
             return Err("Snell mode is only valid for v6".into());
         }
     }
+    let tls_extension_keys = ["shadow_tls_opts", "restls_opts", "jls_opts"];
+    if tls_extension_keys
+        .iter()
+        .any(|key| node.option(key).is_some())
+    {
+        if option_string(node, "security") != Some("tls") {
+            return Err("Mihomo ShadowTLS/Restls/JLS options require TLS".into());
+        }
+        if node.option("pbk").is_some() || option_string(node, "security") == Some("reality") {
+            return Err("Mihomo TLS extensions cannot be combined with REALITY".into());
+        }
+        for (key, required) in [
+            ("shadow_tls_opts", &["password"][..]),
+            ("restls_opts", &["password"][..]),
+            ("jls_opts", &["username", "password"][..]),
+        ] {
+            if let Some(value) = node.option(key) {
+                let object = value
+                    .as_object()
+                    .ok_or_else(|| format!("{key} must be an object"))?;
+                let allowed: &[&str] = match key {
+                    "shadow_tls_opts" => &["version", "password"],
+                    "restls_opts" => &["password", "version-hint", "restls-script"],
+                    _ => &["username", "password"],
+                };
+                if object
+                    .keys()
+                    .any(|field| !allowed.contains(&field.as_str()))
+                    || required.iter().any(|field| {
+                        object
+                            .get(*field)
+                            .and_then(serde_json::Value::as_str)
+                            .is_none_or(str::is_empty)
+                    })
+                {
+                    return Err(format!("{key} has missing or unsupported fields"));
+                }
+                if key == "shadow_tls_opts"
+                    && object
+                        .get("version")
+                        .is_some_and(|value| !matches!(value.as_u64(), Some(1..=3)))
+                {
+                    return Err("ShadowTLS version must be 1, 2 or 3".into());
+                }
+                if key == "restls_opts"
+                    && object
+                        .get("version-hint")
+                        .is_some_and(|value| !matches!(value.as_str(), Some("tls12" | "tls13")))
+                {
+                    return Err("Restls version-hint must be tls12 or tls13".into());
+                }
+            }
+        }
+    }
     if node.protocol == Protocol::Ssh {
         let password = node
             .secret
@@ -938,14 +1001,16 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
             return Err("only VMess TCP, WebSocket, gRPC, HTTP/2, HTTPUpgrade, and XHTTP transports are currently mapped".into());
         }
         let _ = vmess_alter_id(node)?;
+        let security_cipher =
+            option_string(node, "security").filter(|value| !["tls", "reality"].contains(value));
         if option_string(node, "scy").is_some()
-            && option_string(node, "security").is_some()
-            && option_string(node, "scy") != option_string(node, "security")
+            && security_cipher.is_some()
+            && option_string(node, "scy") != security_cipher
         {
             return Err("VMess scy and security cipher aliases conflict".into());
         }
         if option_string(node, "scy")
-            .or_else(|| option_string(node, "security"))
+            .or(security_cipher)
             .is_some_and(|value| {
                 !["auto", "none", "zero", "aes-128-gcm", "chacha20-poly1305"].contains(&value)
             })
