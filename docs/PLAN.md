@@ -1,6 +1,6 @@
 # Proxyctl implementation and remaining work
 
-**Status reviewed:** 2026-11-28
+**Status reviewed:** 2026-11-30
 
 This document is the current status summary. Historical design notes remain in the architecture, import, benchmark and TUN documents; when historical notes conflict with the current source, this page and the current implementation status take precedence.
 
@@ -16,19 +16,18 @@ This document is the current status summary. Historical design notes remain in t
 
 ## Import compatibility status
 
-Current import support is intentionally bounded to the twenty-two-protocol `ProxyNode` model. The importer handles share-link lists (including Base64 SSR links), supported Base64-wrapped URL/JSON/YAML documents, single and collection-style sing-box/Xray JSON outbounds, SIP008 Shadowsocks JSON and Mihomo `proxies[]` YAML. SSR is Mihomo-only; Hysteria v1, TUIC, AnyTLS, NaiveProxy, WireGuard and Juicity are supported by sing-box and Mihomo; Snell is supported from native sing-box JSON (v4/v6) and Mihomo YAML (v1-v6); SSH, Mieru, TrustTunnel, MASQUE, ShadowQUIC, Sudoku and OpenVPN are supported from Mihomo YAML only (OpenVPN also accepts bounded inline-certificate `.ovpn` client files); Xray and sing-box incompatibilities are explicit. Recognized settings are normalized and retained; unsupported nested fields are rejected per entry, and retained options are checked separately by each core adapter.
+**Broader protocol-coverage stage: completed within the standalone-node model.** The importer handles share-link lists (including Base64 SSR links), supported Base64-wrapped URL/JSON/YAML documents, single and collection-style sing-box/Xray JSON outbounds, SIP008 Shadowsocks JSON, Mihomo `proxies[]` YAML and bounded OpenVPN `.ovpn` client files. Twenty-two protocols are normalized, with per-core compatibility rather than universal support. Mihomo-specific nested Shadowsocks/Snell ShadowTLS, Snell Restls/JLS and VLESS/VMess/Trojan TLS extension maps are retained and generated only by Mihomo. SSH, Mieru, TrustTunnel, MASQUE, ShadowQUIC, Sudoku and OpenVPN are Mihomo-only; Snell is sing-box v4/v6 and Mihomo v1-v6; SSR is Mihomo-only. Unsupported core combinations are explicit.
 
-Recent hardening preserves SIP008 plugin strings for per-core validation (Xray correctly rejects SIP003 plugins), tests Mihomo merge-sequence precedence and explicit overrides, and bounds import files to 8 MiB, JSON to 8 MiB/10,000 outbounds, and YAML to 2 MiB/10,000 proxies/100,000 expanded nodes/64 nesting levels.
+The importer also reports known non-standalone gaps with fixed safe reasons: standalone ShadowTLS chains, AmneziaWG, DNSTT/VayDNS/MasterDNS, OpenConnect, Tailscale, ZeroTier and EasyTier. These require chain/detour representation, a separate VPN client, custom core integration or overlay lifecycle state; they are not silently flattened into ProxyNode. Full native sing-box/Xray/Mihomo profile preservation (routing, DNS, inbounds, groups, rules and providers) remains a separate product capability.
 
-Not included in the current model: Mieru, ShadowTLS, TrustTunnel, MASQUE and other additional protocols; complete native sing-box/Xray/Mihomo profile preservation (routing, DNS, inbounds, groups, rules and providers); and parity for every upstream-specific option. These are separate domain/persistence/adapter features, not aliases that can safely be added only in a parser.
+SIP008 plugin strings are preserved for per-core validation, Mihomo merge-sequence precedence and explicit overrides have regression coverage, and import resources are bounded: files/JSON to 8 MiB, JSON to 10,000 outbounds, YAML to 2 MiB/10,000 proxies/100,000 expanded nodes/64 nesting levels.
 
 ## Remaining work before TUN host testing
 
-1. Finish local verification and review of the current import changes. Native core schema validation is opt-in and requires all three managed core binaries; the current machine does not have those binaries available.
-2. Compare Mihomo YAML scalar coercion and less-common YAML constructs against a pinned Mihomo version when that core is installed. Current merge precedence and resource limits have offline regression coverage.
-3. Keep the broader protocol list and full native-profile preservation explicitly deferred unless the product scope is expanded. Do not claim parity with Throne, v2rayN or Mihomo GUI clients.
-4. Complete the user-run real-world benchmark comparison using `docs/BENCHMARK_REAL_WORLD_VALIDATION.md`; this is separate from offline tests.
-5. After import and benchmark work is accepted, the maintainer performs the TUN host-validation matrix. Do not mark TUN stable or infer host safety from unit tests alone.
+1. The broad standalone-node import stage is implemented and locally verified. Native schema validation is opt-in and requires installed core binaries; this machine has sing-box, Xray and Mihomo available, so the native fixtures are run as part of the maintainer checks.
+2. The remaining compatibility limits are explicitly listed above and in `docs/IMPORT_COMPATIBILITY_COMPARISON.md`; do not claim full parity with Throne, v2rayN or Mihomo GUI clients.
+3. Proceed next with the user-run real-world benchmark comparison using `docs/BENCHMARK_REAL_WORLD_VALIDATION.md`; keep it separate from offline tests and do not infer live routing success from schema acceptance.
+4. After import and benchmark work is accepted, the maintainer performs the TUN host-validation matrix. Do not mark TUN stable or infer host safety from unit tests alone.
 
 ## Targeted maintainability follow-ups
 
