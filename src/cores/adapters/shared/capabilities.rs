@@ -11,6 +11,7 @@ use super::{
 pub(crate) struct CoreCapabilities {
     pub(crate) name: &'static str,
     pub(crate) shadowsocks_plugins: bool,
+    pub(crate) shadowsocks_shadow_tls: bool,
     pub(crate) shadowsocksr: bool,
     pub(crate) reality_requires_tcp_grpc_xhttp: bool,
     pub(crate) reality_disallows_legacy_transport: bool,
@@ -234,6 +235,15 @@ pub(crate) fn validate_for_core(
     if node.protocol == Protocol::Hysteria2 && !capabilities.hysteria2 {
         return Err(Compatibility::unsupported(format!(
             "{core} does not implement Hysteria2"
+        )));
+    }
+    if node.protocol == Protocol::Shadowsocks
+        && option_string(node, "plugin")
+            .is_some_and(|plugin| plugin.split(';').next() == Some("shadow-tls"))
+        && !capabilities.shadowsocks_shadow_tls
+    {
+        return Err(Compatibility::unsupported(format!(
+            "{core} does not implement the Mihomo Shadowsocks shadow-tls plugin"
         )));
     }
     if shadowsocks_plugin(node)

@@ -382,6 +382,18 @@ fn validates_native_snell_outbounds() {
 fn validates_native_mihomo_extended_protocol_outbounds() {
     use proxyctl::parser::mihomo;
     let input = r#"proxies:
+  - name: ss-shadow-tls
+    type: ss
+    server: ss-shadow.fixture.invalid
+    port: 443
+    cipher: chacha20-ietf-poly1305
+    password: synthetic-password
+    client-fingerprint: chrome
+    plugin: shadow-tls
+    plugin-opts:
+      host: www.example.invalid
+      password: synthetic-shadow-tls-password
+      version: 2
   - name: mieru-range
     type: mieru
     server: mieru.fixture.invalid

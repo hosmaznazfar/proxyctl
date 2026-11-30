@@ -286,7 +286,12 @@ pub(crate) fn tls_options(node: &ProxyNode) -> Result<Option<Value>, String> {
             if alpn_protocols(node)?.is_some() {
                 return Err("ALPN was supplied while TLS is disabled".into());
             }
-            if option_string(node, "fp").is_some() {
+            let mihomo_shadow_tls_plugin = node.protocol == Protocol::Shadowsocks
+                && node
+                    .option("plugin")
+                    .and_then(serde_json::Value::as_str)
+                    .is_some_and(|plugin| plugin.split(';').next() == Some("shadow-tls"));
+            if option_string(node, "fp").is_some() && !mihomo_shadow_tls_plugin {
                 return Err("TLS fingerprint was supplied while TLS is disabled".into());
             }
             if node.protocol != Protocol::Vmess && insecure_option(node)? {

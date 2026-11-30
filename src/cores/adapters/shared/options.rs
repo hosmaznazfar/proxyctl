@@ -100,6 +100,44 @@ pub(crate) fn shadowsocks_plugin(node: &ProxyNode) -> Result<Option<ShadowsocksP
             }
             ("obfs".to_owned(), Value::Object(mapped))
         }
+        "shadow-tls" => {
+            let host = options
+                .get("host")
+                .and_then(|value| value.as_deref())
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| "Shadowsocks shadow-tls requires a host".to_owned())?;
+            let password = options
+                .get("password")
+                .and_then(|value| value.as_deref())
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| "Shadowsocks shadow-tls requires a password".to_owned())?;
+            let version = options
+                .get("version")
+                .and_then(|value| value.as_deref())
+                .unwrap_or("2");
+            if !["1", "2", "3"].contains(&version) {
+                return Err("Shadowsocks shadow-tls version must be 1, 2 or 3".into());
+            }
+            if options
+                .keys()
+                .any(|key| !["host", "password", "version"].contains(&key.as_str()))
+            {
+                return Err("Shadowsocks shadow-tls contains an unsupported plugin option".into());
+            }
+            let mut mapped = Map::new();
+            mapped.insert("host".into(), Value::String(host.to_owned()));
+            mapped.insert("password".into(), Value::String(password.to_owned()));
+            mapped.insert(
+                "version".into(),
+                Value::Number(
+                    version
+                        .parse::<u64>()
+                        .expect("validated ShadowTLS version")
+                        .into(),
+                ),
+            );
+            ("shadow-tls".to_owned(), Value::Object(mapped))
+        }
         "v2ray-plugin" => {
             let mode = options
                 .get("mode")

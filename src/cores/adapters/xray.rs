@@ -20,6 +20,7 @@ use super::{
 const CAPABILITIES: CoreCapabilities = CoreCapabilities {
     name: "Xray",
     shadowsocks_plugins: false,
+    shadowsocks_shadow_tls: false,
     shadowsocksr: false,
     reality_requires_tcp_grpc_xhttp: true,
     reality_disallows_legacy_transport: false,

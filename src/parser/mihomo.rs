@@ -265,6 +265,30 @@ fn mihomo_plugin_option(v: &Value) -> Option<OptionEntry> {
             }
             value
         }
+        "shadow-tls" => {
+            if !options.keys().all(|key| {
+                key.as_str()
+                    .is_some_and(|key| ["host", "password", "version"].contains(&key))
+            }) {
+                return None;
+            }
+            let host = options.get(Value::String("host".into()))?.as_str()?;
+            let password = options.get(Value::String("password".into()))?.as_str()?;
+            let version = options
+                .get(Value::String("version".into()))
+                .and_then(Value::as_u64)
+                .unwrap_or(2);
+            if host.is_empty()
+                || host
+                    .chars()
+                    .any(|ch| ch.is_control() || ch == ';' || ch == '\\')
+                || password.is_empty()
+                || ![1, 2, 3].contains(&version)
+            {
+                return None;
+            }
+            format!("shadow-tls;host={host};password={password};version={version}")
+        }
         "v2ray-plugin" => {
             if !options.keys().all(|key| {
                 key.as_str()

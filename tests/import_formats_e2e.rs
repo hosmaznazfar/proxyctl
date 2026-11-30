@@ -1288,6 +1288,43 @@ fn mihomo_openvpn_import_preserves_authentication_and_inline_material() {
 }
 
 #[test]
+fn mihomo_shadowsocks_shadow_tls_plugin_is_preserved_and_core_scoped() {
+    let yaml = r#"proxies:
+  - name: ss-shadow-tls
+    type: ss
+    server: ss-shadow.fixture.invalid
+    port: 443
+    cipher: chacha20-ietf-poly1305
+    password: synthetic-password
+    client-fingerprint: chrome
+    plugin: shadow-tls
+    plugin-opts:
+      host: www.example.invalid
+      password: synthetic-shadow-tls-password
+      version: 2
+"#;
+    let node = mihomo::parse_profile(yaml).unwrap().remove(0);
+    assert_eq!(node.protocol, proxyctl::domain::Protocol::Shadowsocks);
+    let compatibility = adapter(CoreId::Mihomo).compatibility(&node);
+    assert!(compatibility.is_supported(), "{:?}", compatibility.reason);
+    assert!(!adapter(CoreId::SingBox).compatibility(&node).is_supported());
+    assert!(!adapter(CoreId::Xray).compatibility(&node).is_supported());
+    let generated = adapter(CoreId::Mihomo).generate_config(&node).unwrap();
+    let config: serde_json::Value = serde_json::from_slice(&generated.content).unwrap();
+    assert_eq!(config["proxies"][0]["plugin"], "shadow-tls");
+    assert_eq!(
+        config["proxies"][0]["plugin-opts"]["host"],
+        "www.example.invalid"
+    );
+    assert_eq!(
+        config["proxies"][0]["plugin-opts"]["password"],
+        "synthetic-shadow-tls-password"
+    );
+    assert_eq!(config["proxies"][0]["plugin-opts"]["version"], 2);
+    assert_eq!(config["proxies"][0]["client-fingerprint"], "chrome");
+}
+
+#[test]
 fn mihomo_ssh_password_and_key_auth_import_without_cross_core_claims() {
     let yaml = r#"proxies:
   - name: ssh-password

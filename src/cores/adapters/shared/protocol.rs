@@ -260,7 +260,7 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         Protocol::Hysteria => HYSTERIA_OPTIONS,
         Protocol::Tuic => TUIC_OPTIONS,
         Protocol::AnyTls => ANYTLS_OPTIONS,
-        Protocol::Shadowsocks => &["plugin"],
+        Protocol::Shadowsocks => &["plugin", "fp"],
         Protocol::ShadowsocksR => SHADOWSOCKSR_OPTIONS,
         Protocol::Socks | Protocol::Http => &[],
         Protocol::Naive => &[

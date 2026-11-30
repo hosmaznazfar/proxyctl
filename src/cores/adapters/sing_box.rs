@@ -20,6 +20,7 @@ use super::{
 const CAPABILITIES: CoreCapabilities = CoreCapabilities {
     name: "sing-box",
     shadowsocks_plugins: true,
+    shadowsocks_shadow_tls: false,
     shadowsocksr: false,
     reality_requires_tcp_grpc_xhttp: false,
     reality_disallows_legacy_transport: true,

@@ -20,6 +20,7 @@ use super::{
 const CAPABILITIES: CoreCapabilities = CoreCapabilities {
     name: "Mihomo",
     shadowsocks_plugins: true,
+    shadowsocks_shadow_tls: true,
     shadowsocksr: true,
     reality_requires_tcp_grpc_xhttp: false,
     reality_disallows_legacy_transport: true,
@@ -487,8 +488,12 @@ impl CoreAdapter for MihomoAdapter {
             }
         }
         if let Some(plugin) = shadowsocks_plugin(node).map_err(anyhow::Error::msg)? {
+            let is_shadow_tls = plugin.mihomo_name == "shadow-tls";
             proxy["plugin"] = json!(plugin.mihomo_name);
             proxy["plugin-opts"] = plugin.mihomo_options;
+            if is_shadow_tls && let Some(fingerprint) = option_string(node, "fp") {
+                proxy["client-fingerprint"] = json!(fingerprint);
+            }
         }
         if let Some(flow) = option_string(node, "flow") {
             proxy["flow"] = json!(flow);
