@@ -28,7 +28,7 @@ pub(crate) struct CoreCapabilities {
     pub(crate) wireguard_udp: bool,
     pub(crate) juicity: bool,
     pub(crate) snell: bool,
-    pub(crate) snell_shadow_tls: bool,
+    pub(crate) snell_extended_obfs: bool,
     pub(crate) ssh: bool,
     pub(crate) mieru: bool,
     pub(crate) trusttunnel: bool,
@@ -138,11 +138,14 @@ pub(crate) fn validate_for_core(
         )));
     }
     if node.protocol == Protocol::Snell
-        && option_string(node, "obfs_mode") == Some("shadow-tls")
-        && !capabilities.snell_shadow_tls
+        && matches!(
+            option_string(node, "obfs_mode"),
+            Some("tls" | "shadow-tls" | "restls" | "jls")
+        )
+        && !capabilities.snell_extended_obfs
     {
         return Err(Compatibility::unsupported(format!(
-            "{core} does not implement Snell ShadowTLS obfuscation"
+            "{core} does not implement Snell advanced obfuscation"
         )));
     }
     if node.protocol == Protocol::Ssh && !capabilities.ssh {

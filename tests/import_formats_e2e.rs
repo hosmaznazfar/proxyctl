@@ -1288,6 +1288,60 @@ fn mihomo_openvpn_import_preserves_authentication_and_inline_material() {
 }
 
 #[test]
+fn mihomo_snell_restls_and_jls_obfuscation_are_preserved() {
+    let yaml = r#"proxies:
+  - name: snell-restls
+    type: snell
+    server: restls.fixture.invalid
+    port: 44046
+    psk: synthetic-psk
+    version: 4
+    obfs-opts:
+      mode: restls
+      host: www.example.invalid
+      password: synthetic-restls-password
+      version-hint: tls13
+      restls-script: "300?100<1,400~100"
+  - name: snell-jls
+    type: snell
+    server: jls.fixture.invalid
+    port: 44046
+    psk: synthetic-psk
+    version: 4
+    obfs-opts:
+      mode: jls
+      host: www.example.invalid
+      username: synthetic-jls-user
+      password: synthetic-jls-password
+"#;
+    let nodes = mihomo::parse_profile(yaml).unwrap();
+    assert_eq!(nodes.len(), 2);
+    for node in &nodes {
+        let compatibility = adapter(CoreId::Mihomo).compatibility(node);
+        assert!(compatibility.is_supported(), "{:?}", compatibility.reason);
+        assert!(!adapter(CoreId::SingBox).compatibility(node).is_supported());
+        assert!(!adapter(CoreId::Xray).compatibility(node).is_supported());
+    }
+    let restls = adapter(CoreId::Mihomo).generate_config(&nodes[0]).unwrap();
+    let restls: serde_json::Value = serde_json::from_slice(&restls.content).unwrap();
+    assert_eq!(restls["proxies"][0]["obfs-opts"]["version-hint"], "tls13");
+    assert_eq!(
+        restls["proxies"][0]["obfs-opts"]["restls-script"],
+        "300?100<1,400~100"
+    );
+    let jls = adapter(CoreId::Mihomo).generate_config(&nodes[1]).unwrap();
+    let jls: serde_json::Value = serde_json::from_slice(&jls.content).unwrap();
+    assert_eq!(
+        jls["proxies"][0]["obfs-opts"]["username"],
+        "synthetic-jls-user"
+    );
+    assert_eq!(
+        jls["proxies"][0]["obfs-opts"]["password"],
+        "synthetic-jls-password"
+    );
+}
+
+#[test]
 fn mihomo_snell_shadow_tls_obfuscation_is_preserved_and_core_scoped() {
     let yaml = r#"proxies:
   - name: snell-shadow-tls

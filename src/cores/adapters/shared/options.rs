@@ -269,6 +269,9 @@ pub(crate) fn validate_string_options(node: &ProxyNode) -> Result<(), String> {
         "obfs",
         "obfs-password",
         "obfs_password",
+        "obfs_username",
+        "obfs_version_hint",
+        "obfs_restls_script",
         "obfs-min-packet-size",
         "obfs-max-packet-size",
     ];

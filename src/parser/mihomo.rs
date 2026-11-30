@@ -823,7 +823,16 @@ fn parse_proxy(v: &Value) -> Option<ProxyNode> {
             if object.keys().any(|key| {
                 !matches!(
                     key.as_str(),
-                    Some("mode" | "host" | "password" | "version" | "alpn")
+                    Some(
+                        "mode"
+                            | "host"
+                            | "password"
+                            | "version"
+                            | "alpn"
+                            | "username"
+                            | "version-hint"
+                            | "restls-script"
+                    )
                 )
             }) {
                 return None;
@@ -833,6 +842,9 @@ fn parse_proxy(v: &Value) -> Option<ProxyNode> {
                 ("host", "obfs_host"),
                 ("password", "obfs_password"),
                 ("version", "obfs_version"),
+                ("username", "obfs_username"),
+                ("version-hint", "obfs_version_hint"),
+                ("restls-script", "obfs_restls_script"),
             ] {
                 if let Some(value) = value.get(source) {
                     let normalized = if source == "version" {

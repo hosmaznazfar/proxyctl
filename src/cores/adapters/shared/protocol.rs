@@ -219,6 +219,9 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         "obfs",
         "obfs-password",
         "obfs_password",
+        "obfs_username",
+        "obfs_version_hint",
+        "obfs_restls_script",
         "obfs-min-packet-size",
         "obfs-max-packet-size",
     ];
@@ -297,6 +300,9 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
             "obfs_password",
             "obfs_version",
             "obfs_alpn",
+            "obfs_username",
+            "obfs_version_hint",
+            "obfs_restls_script",
             "snell_mode",
         ],
         Protocol::Mieru => &[
@@ -660,19 +666,22 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         {
             return Err("Snell network must be tcp, udp, or both".into());
         }
-        if let Some(value) = option_string(node, "obfs_mode")
-            && !matches!(value, "none" | "http" | "shadow-tls")
-        {
-            return Err("Snell obfs_mode must be none, http or shadow-tls".into());
+        let obfs_mode = option_string(node, "obfs_mode");
+        if obfs_mode.is_some_and(|value| {
+            !["none", "http", "tls", "shadow-tls", "restls", "jls"].contains(&value)
+        }) {
+            return Err(
+                "Snell obfs_mode must be none, http, tls, shadow-tls, restls or jls".into(),
+            );
         }
-        if option_string(node, "obfs_mode") == Some("shadow-tls") {
+        if obfs_mode == Some("shadow-tls") {
             if option_string(node, "obfs_host").is_none_or(str::is_empty)
                 || option_string(node, "obfs_password").is_none_or(str::is_empty)
             {
                 return Err("Snell shadow-tls obfuscation requires host and password".into());
             }
-            if let Some(version) = option_string(node, "obfs_version")
-                && !["1", "2", "3"].contains(&version)
+            if option_string(node, "obfs_version")
+                .is_none_or(|value| !["1", "2", "3"].contains(&value))
             {
                 return Err("Snell shadow-tls version must be 1, 2 or 3".into());
             }
@@ -682,24 +691,67 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
                         values.is_empty()
                             || values
                                 .iter()
-                                .any(|value| value.as_str().is_none_or(str::is_empty))
+                                .any(|value| !matches!(value.as_str(), Some("h2" | "http/1.1")))
                     }))
             {
-                return Err("Snell shadow-tls ALPN must be a non-empty list of strings".into());
+                return Err("Snell shadow-tls ALPN must contain h2 or http/1.1".into());
             }
-        } else if ["obfs_password", "obfs_version", "obfs_alpn"]
-            .iter()
-            .any(|key| node.option(key).is_some())
+        } else if obfs_mode == Some("restls") {
+            if option_string(node, "obfs_host").is_none_or(str::is_empty)
+                || option_string(node, "obfs_password").is_none_or(str::is_empty)
+            {
+                return Err("Snell restls obfuscation requires host and password".into());
+            }
+            if option_string(node, "obfs_version_hint")
+                .is_some_and(|value| !["tls12", "tls13"].contains(&value))
+            {
+                return Err("Snell restls version-hint must be tls12 or tls13".into());
+            }
+            if option_string(node, "obfs_version").is_some()
+                || option_string(node, "obfs_username").is_some()
+                || node.option("obfs_alpn").is_some()
+            {
+                return Err("Snell restls does not accept ShadowTLS or JLS options".into());
+            }
+        } else if obfs_mode == Some("jls") {
+            if option_string(node, "obfs_host").is_none_or(str::is_empty)
+                || option_string(node, "obfs_username").is_none_or(str::is_empty)
+                || option_string(node, "obfs_password").is_none_or(str::is_empty)
+            {
+                return Err("Snell JLS obfuscation requires host, username and password".into());
+            }
+            if option_string(node, "obfs_version").is_some()
+                || option_string(node, "obfs_version_hint").is_some()
+                || option_string(node, "obfs_restls_script").is_some()
+                || node.option("obfs_alpn").is_some()
+            {
+                return Err("Snell JLS does not accept ShadowTLS or Restls options".into());
+            }
+        } else if [
+            "obfs_password",
+            "obfs_version",
+            "obfs_alpn",
+            "obfs_username",
+            "obfs_version_hint",
+            "obfs_restls_script",
+        ]
+        .iter()
+        .any(|key| node.option(key).is_some())
         {
-            return Err("Snell shadow-tls options require obfs_mode: shadow-tls".into());
+            return Err(
+                "Snell advanced obfuscation options require shadow-tls, restls or jls mode".into(),
+            );
+        }
+        if node.option("obfs_restls_script").is_some() && obfs_mode != Some("restls") {
+            return Err("Snell restls-script requires restls mode".into());
         }
         if let Some(value) = option_string(node, "snell_mode")
             && !matches!(value, "default" | "unshaped" | "unsafe-raw")
         {
             return Err("Snell v6 mode is invalid".into());
         }
-        if version == "6" && option_string(node, "obfs_mode").is_some() {
-            return Err("Snell v6 does not support HTTP obfuscation".into());
+        if version == "6" && matches!(option_string(node, "obfs_mode"), Some("http" | "tls")) {
+            return Err("Snell v6 does not support HTTP/TLS obfuscation".into());
         }
         if version != "6" && option_string(node, "snell_mode").is_some() {
             return Err("Snell mode is only valid for v6".into());

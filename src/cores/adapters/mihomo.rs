@@ -37,7 +37,7 @@ const CAPABILITIES: CoreCapabilities = CoreCapabilities {
     wireguard_udp: true,
     juicity: true,
     snell: true,
-    snell_shadow_tls: true,
+    snell_extended_obfs: true,
     ssh: true,
     mieru: true,
     trusttunnel: true,
@@ -153,6 +153,15 @@ impl CoreAdapter for MihomoAdapter {
                     }
                     if let Some(alpn) = node.option("obfs_alpn") {
                         obfs["alpn"] = alpn.clone();
+                    }
+                    if let Some(username) = option_string(node, "obfs_username") {
+                        obfs["username"] = json!(username);
+                    }
+                    if let Some(version_hint) = option_string(node, "obfs_version_hint") {
+                        obfs["version-hint"] = json!(version_hint);
+                    }
+                    if let Some(script) = option_string(node, "obfs_restls_script") {
+                        obfs["restls-script"] = json!(script);
                     }
                     v["obfs-opts"] = obfs;
                 }
