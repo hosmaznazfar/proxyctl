@@ -37,6 +37,12 @@ const CAPABILITIES: CoreCapabilities = CoreCapabilities {
     juicity: true,
     snell: true,
     ssh: false,
+    mieru: false,
+    trusttunnel: false,
+    masque: false,
+    shadowquic: false,
+    sudoku: false,
+    openvpn: false,
     reality_vless: true,
     reality_vmess: false,
     reality_optional_fields: false,
@@ -179,6 +185,13 @@ impl CoreAdapter for SingBoxAdapter {
                 json!({"type":"naive","tag":"proxy","server":node.server,"server_port":node.port,"username":node.identity.as_ref().map(|v|v.expose()).unwrap_or_default(),"password":node.secret.as_ref().map(|v|v.expose()).unwrap_or_default()})
             }
             Protocol::Ssh => unreachable!("SSH rejected by compatibility"),
+            Protocol::Mieru | Protocol::TrustTunnel | Protocol::Masque => {
+                unreachable!("Mihomo-only protocol rejected by compatibility")
+            }
+            Protocol::ShadowQuic | Protocol::Sudoku => {
+                unreachable!("Mihomo-only protocol rejected by compatibility")
+            }
+            Protocol::OpenVpn => unreachable!("Mihomo-only protocol rejected by compatibility"),
             Protocol::Http => {
                 let mut v = json!({"type":"http","tag":"proxy","server":node.server,"server_port":node.port});
                 if let Some(u) = &node.identity {

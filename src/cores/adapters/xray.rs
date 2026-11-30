@@ -37,6 +37,12 @@ const CAPABILITIES: CoreCapabilities = CoreCapabilities {
     juicity: false,
     snell: false,
     ssh: false,
+    mieru: false,
+    trusttunnel: false,
+    masque: false,
+    shadowquic: false,
+    sudoku: false,
+    openvpn: false,
     reality_vless: true,
     reality_vmess: true,
     reality_optional_fields: true,
@@ -97,6 +103,13 @@ impl CoreAdapter for XrayAdapter {
             Protocol::Hysteria2 => unreachable!("Hysteria2 rejected by compatibility"),
             Protocol::Hysteria => unreachable!("Hysteria rejected by compatibility"),
             Protocol::Ssh => unreachable!("SSH rejected by compatibility"),
+            Protocol::Mieru | Protocol::TrustTunnel | Protocol::Masque => {
+                unreachable!("Mihomo-only protocol rejected by compatibility")
+            }
+            Protocol::ShadowQuic | Protocol::Sudoku => {
+                unreachable!("Mihomo-only protocol rejected by compatibility")
+            }
+            Protocol::OpenVpn => unreachable!("Mihomo-only protocol rejected by compatibility"),
             Protocol::Snell => unreachable!("Snell rejected by compatibility"),
             Protocol::Juicity => unreachable!("Juicity rejected by compatibility"),
             Protocol::Tuic => unreachable!("TUIC rejected by compatibility"),

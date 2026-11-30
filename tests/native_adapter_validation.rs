@@ -378,6 +378,119 @@ fn validates_native_snell_outbounds() {
 }
 
 #[test]
+#[ignore = "requires installed Mihomo 1.19.34 or newer binary"]
+fn validates_native_mihomo_extended_protocol_outbounds() {
+    use proxyctl::parser::mihomo;
+    let input = r#"proxies:
+  - name: mieru-range
+    type: mieru
+    server: mieru.fixture.invalid
+    port-range: 2090-2099
+    transport: UDP
+    username: synthetic-user
+    password: synthetic-password
+    multiplexing: MULTIPLEXING_HIGH
+    handshake-mode: HANDSHAKE_NO_WAIT
+  - name: trusttunnel
+    type: trusttunnel
+    server: trust.fixture.invalid
+    port: 443
+    username: synthetic-user
+    password: synthetic-password
+    sni: trust.fixture.invalid
+    quic: true
+    alpn: [h3]
+  - name: masque
+    type: masque
+    server: masque.fixture.invalid
+    port: 443
+    private-key: MHcCAQEEIAtEn1+r3JpXj3uNIKEJXrCoIURR47R9rmCye+SlaS8OoAoGCCqGSM49AwEHoUQDQgAEBjAyjRi7Hl4LN3F470E/XF/BEjP8nYN+hKyZ+rupULat/WLQSQCVZ3KBcP8pDKbrfXg4ncxd4ZJksc9VrLabYg==
+    public-key: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEBjAyjRi7Hl4LN3F470E/XF/BEjP8nYN+hKyZ+rupULat/WLQSQCVZ3KBcP8pDKbrfXg4ncxd4ZJksc9VrLabYg==
+    ip: 10.0.0.2/32
+    ipv6: fd00::2/128
+    mtu: 1280
+    udp: true
+  - name: shadowquic
+    type: shadowquic
+    server: shadowquic.fixture.invalid
+    port: 10443
+    username: synthetic-user
+    password: synthetic-password
+    sni: shadowquic.fixture.invalid
+    alpn: [h3]
+    quic-versions: [v1, v2]
+    udp-over-stream: false
+    zero-rtt: false
+    congestion-controller: cubic
+    keep-alive-interval: 10000
+  - name: sudoku
+    type: sudoku
+    server: sudoku.fixture.invalid
+    port: 443
+    key: 11111111-1111-4111-8111-111111111111
+    aead-method: chacha20-poly1305
+    padding-min: 2
+    padding-max: 7
+    table-type: prefer_ascii
+    httpmask:
+      disable: false
+      mode: legacy
+      tls: true
+      host: sudoku.fixture.invalid
+      path-root: /fixture
+      multiplex: "off"
+    enable-pure-downlink: false
+"#;
+    let nodes = mihomo::parse_profile(input).unwrap();
+    let executable = core_binary_path(CoreId::Mihomo).expect("managed Mihomo path should resolve");
+    assert!(executable.is_file(), "Mihomo is not installed");
+    for node in nodes {
+        let generated = adapters::adapter(CoreId::Mihomo)
+            .generate_config(&node)
+            .unwrap();
+        adapters::validation::validate_generated_config(CoreId::Mihomo, &generated, &executable)
+            .unwrap_or_else(|error| {
+                panic!(
+                    "native {:?} config rejected by Mihomo: {error:#}",
+                    node.protocol
+                )
+            });
+    }
+}
+
+#[test]
+#[ignore = "requires installed Mihomo binary"]
+fn validates_native_mihomo_openvpn_outbounds() {
+    use proxyctl::parser::{mihomo, openvpn};
+    let ca = include_str!("fixtures/openvpn/ca.pem").trim();
+    let key = include_str!("fixtures/openvpn/client.key").trim();
+    let indent = |value: &str| {
+        value
+            .lines()
+            .map(|line| format!("      {line}\n"))
+            .collect::<String>()
+    };
+    let input = format!(
+        "proxies:\n  - name: openvpn-password\n    type: openvpn\n    server: vpn.fixture.invalid\n    username: synthetic-user\n    password: synthetic-password\n    ca: |-\n{}    proto: udp\n    data-ciphers: [AES-256-GCM, AES-128-GCM]\n",
+        indent(ca)
+    );
+    let mut nodes = mihomo::parse_profile(&input).unwrap();
+    let profile = format!(
+        "client\nproto udp\nremote vpn-file.fixture.invalid 1194 udp\n<ca>\n{ca}\n</ca>\n<cert>\n{ca}\n</cert>\n<key>\n{key}\n</key>\n"
+    );
+    nodes.extend(openvpn::parse_profile(&profile).unwrap());
+    let executable = core_binary_path(CoreId::Mihomo).expect("managed Mihomo path should resolve");
+    assert!(executable.is_file(), "Mihomo is not installed");
+    for node in nodes {
+        let generated = adapters::adapter(CoreId::Mihomo)
+            .generate_config(&node)
+            .unwrap();
+        adapters::validation::validate_generated_config(CoreId::Mihomo, &generated, &executable)
+            .unwrap_or_else(|error| panic!("native OpenVPN config rejected by Mihomo: {error:#}"));
+    }
+}
+
+#[test]
 #[ignore = "requires installed Mihomo binary"]
 fn validates_native_mihomo_ssh_outbounds() {
     use proxyctl::parser::mihomo;

@@ -37,6 +37,12 @@ const CAPABILITIES: CoreCapabilities = CoreCapabilities {
     juicity: true,
     snell: true,
     ssh: true,
+    mieru: true,
+    trusttunnel: true,
+    masque: true,
+    shadowquic: true,
+    sudoku: true,
+    openvpn: true,
     reality_vless: true,
     reality_vmess: false,
     reality_optional_fields: false,
@@ -140,6 +146,187 @@ impl CoreAdapter for MihomoAdapter {
                 }
                 if let Some(value) = option_string(node, "network") {
                     v["udp"] = json!(value.contains("udp"));
+                }
+                v
+            }
+            Protocol::Mieru => {
+                let mut v = json!({"name":name,"type":"mieru","server":node.server,"username":node.identity.as_ref().map(|x|x.expose()).unwrap_or_default(),"password":node.secret.as_ref().map(|x|x.expose()).unwrap_or_default()});
+                if let Some(range) = option_string(node, "port_range") {
+                    v["port-range"] = json!(range);
+                } else {
+                    v["port"] = json!(node.port);
+                }
+                for (source, target) in [
+                    ("transport", "transport"),
+                    ("multiplexing", "multiplexing"),
+                    ("handshake_mode", "handshake-mode"),
+                    ("traffic_pattern", "traffic-pattern"),
+                ] {
+                    if let Some(value) = option_string(node, source) {
+                        v[target] = json!(value);
+                    }
+                }
+                v
+            }
+            Protocol::TrustTunnel => {
+                let mut v = json!({"name":name,"type":"trusttunnel","server":node.server,"port":node.port,"username":node.identity.as_ref().map(|x|x.expose()).unwrap_or_default(),"password":node.secret.as_ref().map(|x|x.expose()).unwrap_or_default()});
+                if let Some(value) = option_string(node, "sni") {
+                    v["sni"] = json!(value);
+                }
+                if let Some(value) = node.option("quic") {
+                    v["quic"] = value.clone();
+                }
+                if let Some(value) = node.option("alpn") {
+                    v["alpn"] = value.clone();
+                }
+                if let Some(value) = option_string(node, "insecure") {
+                    v["skip-cert-verify"] = json!(value == "true");
+                }
+                v
+            }
+            Protocol::Masque => {
+                let mut v = json!({"name":name,"type":"masque","server":node.server,"port":node.port,"private-key":node.secret.as_ref().map(|x|x.expose()).unwrap_or_default(),"public-key":node.identity.as_ref().map(|x|x.expose()).unwrap_or_default()});
+                for (source, target) in [
+                    ("ip", "ip"),
+                    ("ipv6", "ipv6"),
+                    ("uri", "uri"),
+                    ("sni", "sni"),
+                    ("network", "network"),
+                    ("congestion_controller", "congestion-controller"),
+                    ("bbr_profile", "bbr-profile"),
+                ] {
+                    if let Some(value) = option_string(node, source) {
+                        v[target] = json!(value);
+                    }
+                }
+                for (source, target) in [
+                    ("mtu", "mtu"),
+                    ("cwnd", "cwnd"),
+                    ("handshake_timeout", "handshake-timeout"),
+                ] {
+                    if let Some(value) = option_string(node, source) {
+                        v[target] = json!(
+                            value
+                                .parse::<u32>()
+                                .expect("validated MASQUE integer option")
+                        );
+                    }
+                }
+                for (source, target) in [
+                    ("udp", "udp"),
+                    ("skip_cert_verify", "skip-cert-verify"),
+                    ("remote_dns_resolve", "remote-dns-resolve"),
+                ] {
+                    if let Some(value) = option_string(node, source) {
+                        v[target] = json!(value == "true");
+                    }
+                }
+                if let Some(value) = node.option("dns") {
+                    v["dns"] = value.clone();
+                }
+                v
+            }
+            Protocol::OpenVpn => {
+                let mut v =
+                    json!({"name":name,"type":"openvpn","server":node.server,"port":node.port});
+                for key in [
+                    "username",
+                    "password",
+                    "proto",
+                    "ca",
+                    "cert",
+                    "key",
+                    "tls-auth",
+                    "tls-crypt",
+                    "tls-crypt-v2",
+                    "key-direction",
+                    "peer-info",
+                    "ping",
+                    "ping-restart",
+                    "tran-window",
+                    "handshake-timeout",
+                    "dev",
+                    "cipher",
+                    "data-ciphers",
+                    "data-ciphers-fallback",
+                    "auth",
+                    "comp-lzo",
+                    "udp",
+                    "mtu",
+                    "ip-stack",
+                    "remote-dns-resolve",
+                    "dns",
+                ] {
+                    let source = if key == "username" { "username" } else { key };
+                    if let Some(value) = node.option(source) {
+                        v[key] = value.clone();
+                    }
+                }
+                if let Some(value) = &node.identity {
+                    v["username"] = json!(value.expose());
+                }
+                if let Some(value) = &node.secret {
+                    v["password"] = json!(value.expose());
+                }
+                v
+            }
+            Protocol::ShadowQuic => {
+                let mut v = json!({"name":name,"type":"shadowquic","server":node.server,"port":node.port,"username":node.identity.as_ref().map(|x|x.expose()).unwrap_or_default(),"password":node.secret.as_ref().map(|x|x.expose()).unwrap_or_default()});
+                for (source, target) in [
+                    ("sni", "sni"),
+                    ("alpn", "alpn"),
+                    ("quic_versions", "quic-versions"),
+                    ("udp_over_stream", "udp-over-stream"),
+                    ("zero_rtt", "zero-rtt"),
+                    ("keep_alive_interval", "keep-alive-interval"),
+                    ("congestion_controller", "congestion-controller"),
+                    ("up", "up"),
+                    ("down", "down"),
+                    ("cwnd", "cwnd"),
+                    ("bbr_profile", "bbr-profile"),
+                    ("max_datagram_frame_size", "max-datagram-frame-size"),
+                    ("max_open_streams", "max-open-streams"),
+                    ("recv_window_conn", "recv-window-conn"),
+                    ("recv_window", "recv-window"),
+                    ("disable_mtu_discovery", "disable-mtu-discovery"),
+                ] {
+                    if let Some(value) = node.option(source) {
+                        v[target] = value.clone();
+                    }
+                }
+                v
+            }
+            Protocol::Sudoku => {
+                let mut v = json!({"name":name,"type":"sudoku","server":node.server,"port":node.port,"key":node.identity.as_ref().map(|x|x.expose()).unwrap_or_default()});
+                for (source, target) in [
+                    ("aead_method", "aead-method"),
+                    ("padding_min", "padding-min"),
+                    ("padding_max", "padding-max"),
+                    ("table_type", "table-type"),
+                    ("custom_table", "custom-table"),
+                    ("custom_tables", "custom-tables"),
+                    ("multiplex", "multiplex"),
+                    ("enable_pure_downlink", "enable-pure-downlink"),
+                ] {
+                    if let Some(value) = node.option(source) {
+                        v[target] = value.clone();
+                    }
+                }
+                let mut mask = serde_json::Map::new();
+                for (source, target) in [
+                    ("httpmask_disable", "disable"),
+                    ("httpmask_mode", "mode"),
+                    ("httpmask_tls", "tls"),
+                    ("httpmask_host", "host"),
+                    ("httpmask_path_root", "path-root"),
+                    ("httpmask_multiplex", "multiplex"),
+                ] {
+                    if let Some(value) = node.option(source) {
+                        mask.insert(target.into(), value.clone());
+                    }
+                }
+                if !mask.is_empty() {
+                    v["httpmask"] = serde_json::Value::Object(mask);
                 }
                 v
             }
@@ -462,6 +649,8 @@ impl CoreAdapter for MihomoAdapter {
             if let Some(server_name) = reality.get("server_name") {
                 proxy["servername"] = server_name.clone();
             }
+        } else if matches!(node.protocol, Protocol::Masque | Protocol::ShadowQuic) {
+            // These Mihomo protocols use TLS intrinsically; their schemas have no generic `tls: true` field.
         } else if let Some(tls) = tls_options(node).map_err(anyhow::Error::msg)? {
             proxy["tls"] = json!(true);
             if let Some(sni) = tls.get("server_name") {

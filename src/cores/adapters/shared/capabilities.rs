@@ -28,6 +28,12 @@ pub(crate) struct CoreCapabilities {
     pub(crate) juicity: bool,
     pub(crate) snell: bool,
     pub(crate) ssh: bool,
+    pub(crate) mieru: bool,
+    pub(crate) trusttunnel: bool,
+    pub(crate) masque: bool,
+    pub(crate) shadowquic: bool,
+    pub(crate) sudoku: bool,
+    pub(crate) openvpn: bool,
     pub(crate) reality_vless: bool,
     pub(crate) reality_vmess: bool,
     pub(crate) reality_optional_fields: bool,
@@ -138,6 +144,24 @@ pub(crate) fn validate_for_core(
         return Err(Compatibility::unsupported(format!(
             "{core} does not implement Snell"
         )));
+    }
+    for (protocol, supported, label) in [
+        (Protocol::Mieru, capabilities.mieru, "Mieru"),
+        (
+            Protocol::TrustTunnel,
+            capabilities.trusttunnel,
+            "TrustTunnel",
+        ),
+        (Protocol::Masque, capabilities.masque, "MASQUE"),
+        (Protocol::ShadowQuic, capabilities.shadowquic, "ShadowQUIC"),
+        (Protocol::Sudoku, capabilities.sudoku, "Sudoku"),
+        (Protocol::OpenVpn, capabilities.openvpn, "OpenVPN"),
+    ] {
+        if node.protocol == protocol && !supported {
+            return Err(Compatibility::unsupported(format!(
+                "{core} does not implement {label}"
+            )));
+        }
     }
     if node.protocol == Protocol::Snell && capabilities.name == "sing-box" {
         let version = option_string(node, "version").unwrap_or("4");

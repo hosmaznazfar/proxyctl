@@ -1,6 +1,7 @@
 //! Protocol URL and structured-profile parsing.
 
 pub mod mihomo;
+pub mod openvpn;
 mod schemes;
 pub mod structured;
 
@@ -54,7 +55,14 @@ pub fn parse_proxy_url(input: &str) -> Result<ProxyNode, ParseError> {
         | Protocol::Naive
         | Protocol::WireGuard
         | Protocol::Juicity => schemes::uri::parse(input, protocol),
-        Protocol::Snell | Protocol::Ssh => Err(ParseError::UnsupportedScheme),
+        Protocol::Snell
+        | Protocol::Ssh
+        | Protocol::Mieru
+        | Protocol::TrustTunnel
+        | Protocol::Masque
+        | Protocol::ShadowQuic
+        | Protocol::Sudoku
+        | Protocol::OpenVpn => Err(ParseError::UnsupportedScheme),
     }
 }
 

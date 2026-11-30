@@ -48,6 +48,11 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
             | Protocol::WireGuard
             | Protocol::Juicity
             | Protocol::Ssh
+            | Protocol::Mieru
+            | Protocol::TrustTunnel
+            | Protocol::Masque
+            | Protocol::ShadowQuic
+            | Protocol::Sudoku
     ) && node.identity.is_none()
     {
         return Err("protocol identity is missing".into());
@@ -64,6 +69,10 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
             | Protocol::WireGuard
             | Protocol::Juicity
             | Protocol::Snell
+            | Protocol::Mieru
+            | Protocol::TrustTunnel
+            | Protocol::Masque
+            | Protocol::ShadowQuic
     ) && node.secret.is_none()
     {
         return Err("protocol secret is missing".into());
@@ -287,6 +296,90 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
             "obfs_host",
             "snell_mode",
         ],
+        Protocol::Mieru => &[
+            "port_range",
+            "transport",
+            "multiplexing",
+            "handshake_mode",
+            "traffic_pattern",
+        ],
+        Protocol::TrustTunnel => &["sni", "quic", "insecure", "alpn"],
+        Protocol::ShadowQuic => &[
+            "sni",
+            "alpn",
+            "quic_versions",
+            "udp_over_stream",
+            "zero_rtt",
+            "keep_alive_interval",
+            "congestion_controller",
+            "up",
+            "down",
+            "cwnd",
+            "bbr_profile",
+            "max_datagram_frame_size",
+            "max_open_streams",
+            "recv_window_conn",
+            "recv_window",
+            "disable_mtu_discovery",
+        ],
+        Protocol::OpenVpn => &[
+            "proto",
+            "ca",
+            "cert",
+            "key",
+            "tls-auth",
+            "tls-crypt",
+            "tls-crypt-v2",
+            "key-direction",
+            "peer-info",
+            "ping",
+            "ping-restart",
+            "tran-window",
+            "handshake-timeout",
+            "dev",
+            "cipher",
+            "data-ciphers",
+            "data-ciphers-fallback",
+            "auth",
+            "comp-lzo",
+            "udp",
+            "mtu",
+            "ip-stack",
+            "remote-dns-resolve",
+            "dns",
+        ],
+        Protocol::Sudoku => &[
+            "aead_method",
+            "padding_min",
+            "padding_max",
+            "table_type",
+            "custom_table",
+            "custom_tables",
+            "multiplex",
+            "enable_pure_downlink",
+            "httpmask_disable",
+            "httpmask_mode",
+            "httpmask_tls",
+            "httpmask_host",
+            "httpmask_path_root",
+            "httpmask_multiplex",
+        ],
+        Protocol::Masque => &[
+            "ip",
+            "ipv6",
+            "mtu",
+            "udp",
+            "uri",
+            "sni",
+            "skip_cert_verify",
+            "network",
+            "congestion_controller",
+            "cwnd",
+            "bbr_profile",
+            "remote_dns_resolve",
+            "dns",
+            "handshake_timeout",
+        ],
         Protocol::Juicity => &[
             "sni",
             "security",
@@ -299,6 +392,105 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         ],
     };
     reject_unknown_options(node, supported)?;
+    if node.protocol == Protocol::OpenVpn {
+        if option_string(node, "ca").is_none_or(str::is_empty) {
+            return Err("OpenVPN requires CA certificate content".into());
+        }
+        let username = node
+            .identity
+            .as_ref()
+            .is_some_and(|value| !value.expose().is_empty());
+        let password = node
+            .secret
+            .as_ref()
+            .is_some_and(|value| !value.expose().is_empty());
+        let certificate = option_string(node, "cert").is_some();
+        let private_key = option_string(node, "key").is_some();
+        if username != password
+            || (!username && !(certificate && private_key))
+            || (certificate != private_key)
+        {
+            return Err(
+                "OpenVPN requires username/password or a matching client certificate/private key"
+                    .into(),
+            );
+        }
+        if let Some(proto) = option_string(node, "proto")
+            && !["tcp", "udp"].contains(&proto.to_ascii_lowercase().as_str())
+        {
+            return Err("OpenVPN proto must be tcp or udp".into());
+        }
+        if option_string(node, "tls-auth").is_some()
+            && (option_string(node, "tls-crypt").is_some()
+                || option_string(node, "tls-crypt-v2").is_some())
+        {
+            return Err("OpenVPN tls-auth conflicts with tls-crypt modes".into());
+        }
+        if option_string(node, "tls-crypt").is_some()
+            && option_string(node, "tls-crypt-v2").is_some()
+        {
+            return Err("OpenVPN tls-crypt and tls-crypt-v2 are mutually exclusive".into());
+        }
+        if option_string(node, "key-direction").is_some()
+            && option_string(node, "tls-auth").is_none()
+        {
+            return Err("OpenVPN key-direction requires tls-auth".into());
+        }
+    }
+    if node.protocol == Protocol::Mieru {
+        if let Some(range) = option_string(node, "port_range") {
+            let (start, end) = range.split_once('-').ok_or("Mieru port range is invalid")?;
+            let start = start
+                .parse::<u16>()
+                .map_err(|_| "Mieru port range is invalid")?;
+            let end = end
+                .parse::<u16>()
+                .map_err(|_| "Mieru port range is invalid")?;
+            if start == 0 || end < start || range.matches('-').count() != 1 {
+                return Err("Mieru port range is invalid".into());
+            }
+        }
+        if let Some(value) = option_string(node, "transport")
+            && !["tcp", "udp"].contains(&value.to_ascii_lowercase().as_str())
+        {
+            return Err("Mieru transport must be TCP or UDP".into());
+        }
+        if let Some(value) = option_string(node, "multiplexing")
+            && ![
+                "MULTIPLEXING_OFF",
+                "MULTIPLEXING_LOW",
+                "MULTIPLEXING_MIDDLE",
+                "MULTIPLEXING_HIGH",
+            ]
+            .contains(&value)
+        {
+            return Err("Mieru multiplexing mode is invalid".into());
+        }
+        if let Some(value) = option_string(node, "handshake_mode")
+            && !["HANDSHAKE_STANDARD", "HANDSHAKE_NO_WAIT"].contains(&value)
+        {
+            return Err("Mieru handshake mode is invalid".into());
+        }
+    }
+    if node.protocol == Protocol::TrustTunnel
+        && let Some(value) = node.option("quic")
+        && !value.is_boolean()
+        && !value.is_string()
+    {
+        return Err("TrustTunnel QUIC option must be a boolean".into());
+    }
+    if node.protocol == Protocol::Masque
+        && (node
+            .identity
+            .as_ref()
+            .is_none_or(|value| value.expose().is_empty())
+            || node
+                .secret
+                .as_ref()
+                .is_none_or(|value| value.expose().is_empty()))
+    {
+        return Err("MASQUE requires non-empty public and private keys".into());
+    }
     if matches!(node.protocol, Protocol::Socks | Protocol::Http) {
         return Ok(());
     }

@@ -33,7 +33,8 @@ Subscription Base64 decoding accepts standard and URL-safe alphabets, with and w
 | Mihomo / Clash YAML with proxies[] or name-to-proxy map | Yes; extracts the currently normalized protocol set and a bounded option mapping | Yes; broad Clash proxy type mapping | Yes; stores the YAML as a Mihomo profile | Yes; both clients accept native YAML profiles; Clash Party also has a node-only YAML import path |
 | Full Mihomo profile (groups/rules/DNS/providers) | No; extracts proxy nodes only | Imports proxy entries, not the entire profile policy as standalone nodes | Retains the Clash YAML as a Mihomo profile | Yes; both clients retain and run native Mihomo profiles |
 | WireGuard config file | No | Yes | Share-link support; file import depends on the relevant profile workflow | WireGuard URI parser; native YAML profile also supports core proxy definitions |
-| OpenVPN / OpenConnect files | No | Yes | Not covered by the inspected share-link formatter | No equivalent generic file importer in the inspected URI parser |
+| OpenVPN files | Yes; Mihomo YAML and bounded inline-certificate `.ovpn` client profiles; Mihomo only | Yes | Not covered by the inspected share-link formatter | No equivalent generic file importer in the inspected URI parser |
+| OpenConnect files | No | Yes | Not covered by the inspected share-link formatter | No equivalent generic file importer in the inspected URI parser |
 | Client-specific deep links / container bundles | No | Yes (json://, throne://add/, vpn://) | Client-specific subscription/profile mechanisms | No matching Throne-style container bundle in the inspected parser |
 
 The table deliberately distinguishes a native profile being stored as-is from parsing each node into a portable record. A full YAML/JSON profile accepted by a client is not evidence that every node type can be normalized into Proxyctl's current model.

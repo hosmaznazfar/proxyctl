@@ -103,7 +103,16 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
                 });
             (public_key.map(SecretString::new), private_key)
         }
-        Protocol::Shadowsocks | Protocol::ShadowsocksR | Protocol::Snell | Protocol::Ssh => {
+        Protocol::Shadowsocks
+        | Protocol::ShadowsocksR
+        | Protocol::Snell
+        | Protocol::Ssh
+        | Protocol::Mieru
+        | Protocol::TrustTunnel
+        | Protocol::Masque
+        | Protocol::ShadowQuic
+        | Protocol::Sudoku
+        | Protocol::OpenVpn => {
             return Err(ParseError::UnsupportedScheme);
         }
     };

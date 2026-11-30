@@ -103,6 +103,35 @@ pub fn import_file(database_path: &Path, source_path: &Path) -> anyhow::Result<I
         return Ok(summary);
     }
 
+    if looks_like_openvpn_profile(content) {
+        match crate::parser::openvpn::parse_profile(content) {
+            Ok(nodes) => {
+                for node in nodes {
+                    summary.warnings.extend(
+                        super::import_warnings::analyze(&node)
+                            .into_iter()
+                            .map(|warning| ImportLineWarning {
+                                line_number: 1,
+                                warning,
+                            }),
+                    );
+                    match database.add_node(&node)? {
+                        AddNodeOutcome::Added(_) => summary.added += 1,
+                        AddNodeOutcome::Duplicate(_) => summary.duplicates += 1,
+                    }
+                }
+            }
+            Err(reason) => {
+                summary.invalid = 1;
+                summary.failures.push(ImportFailure {
+                    line_number: 1,
+                    reason: reason.into(),
+                });
+            }
+        }
+        return Ok(summary);
+    }
+
     if looks_like_mihomo_yaml(content) {
         match crate::parser::mihomo::parse_profile_detailed(content) {
             Ok(profile) => {
@@ -225,6 +254,20 @@ fn decode_subscription_text(input: &str) -> String {
     } else {
         input.to_owned()
     }
+}
+
+/// Recognize a client `.ovpn` file without confusing arbitrary text with an OpenVPN profile.
+fn looks_like_openvpn_profile(input: &str) -> bool {
+    let mut client = false;
+    let mut remote = false;
+    for line in input.lines().map(str::trim) {
+        if line.starts_with('#') || line.starts_with(';') {
+            continue;
+        }
+        client |= line.eq_ignore_ascii_case("client");
+        remote |= line.to_ascii_lowercase().starts_with("remote ");
+    }
+    client && remote
 }
 
 /// Recognize Mihomo YAML despite a UTF-8 BOM, document marker, or preamble.

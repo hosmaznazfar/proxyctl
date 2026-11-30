@@ -227,7 +227,13 @@ fn credentials_valid(protocol: Protocol, identity: Option<&str>, secret: Option<
         }
         Protocol::Socks | Protocol::Http => true,
         Protocol::Snell => secret.is_some_and(|value| !value.trim().is_empty()),
-        Protocol::Ssh => false,
+        Protocol::Ssh
+        | Protocol::Mieru
+        | Protocol::TrustTunnel
+        | Protocol::Masque
+        | Protocol::ShadowQuic
+        | Protocol::Sudoku
+        | Protocol::OpenVpn => false,
     }
 }
 
@@ -440,7 +446,13 @@ fn parse_singbox(v: &Value) -> Option<ProxyNode> {
             .and_then(Value::as_str),
         Protocol::WireGuard => v.get("private_key").and_then(Value::as_str),
         Protocol::Snell => v.get("psk").and_then(Value::as_str),
-        Protocol::Ssh => None,
+        Protocol::Ssh
+        | Protocol::Mieru
+        | Protocol::TrustTunnel
+        | Protocol::Masque
+        | Protocol::ShadowQuic
+        | Protocol::Sudoku
+        | Protocol::OpenVpn => None,
         Protocol::Socks | Protocol::Http | Protocol::Naive => {
             v.get("password").and_then(Value::as_str)
         }
@@ -1015,7 +1027,13 @@ fn parse_xray(v: &Value) -> Option<ProxyNode> {
         }
         Protocol::WireGuard => None,
         Protocol::Snell => v.get("psk").and_then(Value::as_str),
-        Protocol::Ssh => None,
+        Protocol::Ssh
+        | Protocol::Mieru
+        | Protocol::TrustTunnel
+        | Protocol::Masque
+        | Protocol::ShadowQuic
+        | Protocol::Sudoku
+        | Protocol::OpenVpn => None,
     };
     let name = v.get("tag").and_then(Value::as_str).map(str::to_owned);
     let mut e = parse_xray_stream_settings(v.get("streamSettings"), p)?;

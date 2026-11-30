@@ -1013,6 +1013,252 @@ fn snell_native_imports_preserve_version_auth_and_obfuscation() {
 }
 
 #[test]
+fn mihomo_mieru_trusttunnel_and_masque_import_and_generate_without_cross_core_claims() {
+    let yaml = r#"proxies:
+  - name: mieru-range
+    type: mieru
+    server: mieru.fixture.invalid
+    port-range: 2090-2099
+    transport: UDP
+    username: synthetic-user
+    password: synthetic-password
+    multiplexing: MULTIPLEXING_HIGH
+    handshake-mode: HANDSHAKE_NO_WAIT
+    traffic-pattern: ""
+  - name: trusttunnel
+    type: trusttunnel
+    server: trust.fixture.invalid
+    port: 443
+    username: synthetic-user
+    password: synthetic-password
+    sni: trust.fixture.invalid
+    quic: true
+    alpn: [h3]
+  - name: masque
+    type: masque
+    server: masque.fixture.invalid
+    port: 443
+    private-key: MHcCAQEEIAtEn1+r3JpXj3uNIKEJXrCoIURR47R9rmCye+SlaS8OoAoGCCqGSM49AwEHoUQDQgAEBjAyjRi7Hl4LN3F470E/XF/BEjP8nYN+hKyZ+rupULat/WLQSQCVZ3KBcP8pDKbrfXg4ncxd4ZJksc9VrLabYg==
+    public-key: MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEBjAyjRi7Hl4LN3F470E/XF/BEjP8nYN+hKyZ+rupULat/WLQSQCVZ3KBcP8pDKbrfXg4ncxd4ZJksc9VrLabYg==
+    ip: 10.0.0.2/32
+    ipv6: fd00::2/128
+    mtu: 1280
+    udp: true
+"#;
+    let nodes = mihomo::parse_profile(yaml).unwrap();
+    assert_eq!(nodes.len(), 3);
+    for (node, protocol) in nodes.iter().zip([
+        proxyctl::domain::Protocol::Mieru,
+        proxyctl::domain::Protocol::TrustTunnel,
+        proxyctl::domain::Protocol::Masque,
+    ]) {
+        assert_eq!(node.protocol, protocol);
+        assert!(
+            adapter(CoreId::Mihomo).compatibility(node).is_supported(),
+            "{:?}",
+            adapter(CoreId::Mihomo).compatibility(node)
+        );
+        assert!(!adapter(CoreId::SingBox).compatibility(node).is_supported());
+        assert!(!adapter(CoreId::Xray).compatibility(node).is_supported());
+        let generated = adapter(CoreId::Mihomo).generate_config(node).unwrap();
+        let config: serde_json::Value = serde_json::from_slice(&generated.content).unwrap();
+        assert_eq!(config["proxies"][0]["type"], protocol.as_str());
+    }
+    let generated = adapter(CoreId::Mihomo).generate_config(&nodes[0]).unwrap();
+    let config: serde_json::Value = serde_json::from_slice(&generated.content).unwrap();
+    assert_eq!(config["proxies"][0]["port-range"], "2090-2099");
+    assert!(config["proxies"][0].get("port").is_none());
+    let generated = adapter(CoreId::Mihomo).generate_config(&nodes[1]).unwrap();
+    let config: serde_json::Value = serde_json::from_slice(&generated.content).unwrap();
+    assert_eq!(config["proxies"][0]["quic"], true);
+    assert_eq!(config["proxies"][0]["alpn"][0], "h3");
+    let generated = adapter(CoreId::Mihomo).generate_config(&nodes[2]).unwrap();
+    let config: serde_json::Value = serde_json::from_slice(&generated.content).unwrap();
+    assert_eq!(
+        config["proxies"][0]["private-key"],
+        "MHcCAQEEIAtEn1+r3JpXj3uNIKEJXrCoIURR47R9rmCye+SlaS8OoAoGCCqGSM49AwEHoUQDQgAEBjAyjRi7Hl4LN3F470E/XF/BEjP8nYN+hKyZ+rupULat/WLQSQCVZ3KBcP8pDKbrfXg4ncxd4ZJksc9VrLabYg=="
+    );
+    assert_eq!(
+        config["proxies"][0]["public-key"],
+        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEBjAyjRi7Hl4LN3F470E/XF/BEjP8nYN+hKyZ+rupULat/WLQSQCVZ3KBcP8pDKbrfXg4ncxd4ZJksc9VrLabYg=="
+    );
+}
+
+#[test]
+fn mihomo_shadowquic_and_sudoku_import_and_generate_without_cross_core_claims() {
+    let yaml = r#"proxies:
+  - name: shadowquic
+    type: shadowquic
+    server: shadowquic.fixture.invalid
+    port: 10443
+    username: synthetic-user
+    password: synthetic-password
+    sni: shadowquic.fixture.invalid
+    alpn: [h3]
+    quic-versions: [v1, v2]
+    udp-over-stream: false
+    zero-rtt: false
+    congestion-controller: cubic
+    keep-alive-interval: 10000
+  - name: sudoku
+    type: sudoku
+    server: sudoku.fixture.invalid
+    port: 443
+    key: 11111111-1111-4111-8111-111111111111
+    aead-method: chacha20-poly1305
+    padding-min: 2
+    padding-max: 7
+    table-type: prefer_ascii
+    httpmask:
+      disable: false
+      mode: legacy
+      tls: true
+      host: sudoku.fixture.invalid
+      path-root: /fixture
+      multiplex: "off"
+    enable-pure-downlink: false
+"#;
+    let nodes = mihomo::parse_profile(yaml).unwrap();
+    assert_eq!(nodes.len(), 2);
+    for (node, protocol) in nodes.iter().zip([
+        proxyctl::domain::Protocol::ShadowQuic,
+        proxyctl::domain::Protocol::Sudoku,
+    ]) {
+        assert_eq!(node.protocol, protocol);
+        assert!(
+            adapter(CoreId::Mihomo).compatibility(node).is_supported(),
+            "{:?}",
+            adapter(CoreId::Mihomo).compatibility(node)
+        );
+        assert!(!adapter(CoreId::SingBox).compatibility(node).is_supported());
+        assert!(!adapter(CoreId::Xray).compatibility(node).is_supported());
+        let generated = adapter(CoreId::Mihomo).generate_config(node).unwrap();
+        let config: serde_json::Value = serde_json::from_slice(&generated.content).unwrap();
+        assert_eq!(config["proxies"][0]["type"], protocol.as_str());
+    }
+    let generated = adapter(CoreId::Mihomo).generate_config(&nodes[0]).unwrap();
+    let config: serde_json::Value = serde_json::from_slice(&generated.content).unwrap();
+    assert_eq!(config["proxies"][0]["quic-versions"][1], "v2");
+    let generated = adapter(CoreId::Mihomo).generate_config(&nodes[1]).unwrap();
+    let config: serde_json::Value = serde_json::from_slice(&generated.content).unwrap();
+    assert_eq!(config["proxies"][0]["httpmask"]["path-root"], "/fixture");
+}
+
+#[test]
+fn openvpn_client_file_imports_all_remote_endpoints() {
+    let profile = r#"client
+proto udp
+remote vpn-a.fixture.invalid 1194 udp
+remote vpn-b.fixture.invalid 443 tcp-client
+<ca>
+-----BEGIN CERTIFICATE-----
+synthetic-ca
+-----END CERTIFICATE-----
+</ca>
+<cert>
+-----BEGIN CERTIFICATE-----
+synthetic-cert
+-----END CERTIFICATE-----
+</cert>
+<key>
+-----BEGIN PRIVATE KEY-----
+synthetic-key
+-----END PRIVATE KEY-----
+</key>
+"#;
+    let (_dir, source, database) = import_fixture(profile, "client.ovpn");
+    let summary = import_file(&database, &source).unwrap();
+    assert_eq!(summary.added, 2);
+    assert_eq!(summary.invalid, 0);
+    let nodes = list_nodes(&database, false).unwrap();
+    assert_eq!(nodes.len(), 2);
+    assert!(
+        nodes
+            .iter()
+            .any(|node| node.node.server == "vpn-a.fixture.invalid" && node.node.port == 1194)
+    );
+    assert!(
+        nodes
+            .iter()
+            .any(|node| node.node.server == "vpn-b.fixture.invalid" && node.node.port == 443)
+    );
+}
+
+#[test]
+fn mihomo_openvpn_import_preserves_authentication_and_inline_material() {
+    let yaml = r#"proxies:
+  - name: openvpn-password
+    type: openvpn
+    server: vpn.fixture.invalid
+    username: synthetic-user
+    password: synthetic-password
+    ca: |-
+      -----BEGIN CERTIFICATE-----
+      synthetic-ca
+      -----END CERTIFICATE-----
+    proto: udp
+    data-ciphers: [AES-256-GCM, AES-128-GCM]
+    tls-auth: |-
+      -----BEGIN OpenVPN Static key V1-----
+      synthetic-tls-auth
+      -----END OpenVPN Static key V1-----
+    key-direction: "1"
+  - name: openvpn-certificate
+    type: openvpn
+    server: vpn-cert.fixture.invalid
+    port: 443
+    ca: |-
+      -----BEGIN CERTIFICATE-----
+      synthetic-ca
+      -----END CERTIFICATE-----
+    cert: |-
+      -----BEGIN CERTIFICATE-----
+      synthetic-client-cert
+      -----END CERTIFICATE-----
+    key: |-
+      -----BEGIN PRIVATE KEY-----
+      synthetic-client-key
+      -----END PRIVATE KEY-----
+"#;
+    let nodes = mihomo::parse_profile(yaml).unwrap();
+    assert_eq!(nodes.len(), 2);
+    assert_eq!(nodes[0].protocol, proxyctl::domain::Protocol::OpenVpn);
+    assert_eq!(nodes[0].port, 1194);
+    assert_eq!(nodes[1].port, 443);
+    for node in &nodes {
+        assert!(
+            adapter(CoreId::Mihomo).compatibility(node).is_supported(),
+            "{:?}",
+            adapter(CoreId::Mihomo).compatibility(node)
+        );
+        assert!(!adapter(CoreId::SingBox).compatibility(node).is_supported());
+        assert!(!adapter(CoreId::Xray).compatibility(node).is_supported());
+        let generated = adapter(CoreId::Mihomo).generate_config(node).unwrap();
+        let config: serde_json::Value = serde_json::from_slice(&generated.content).unwrap();
+        assert_eq!(config["proxies"][0]["type"], "openvpn");
+    }
+    let generated = adapter(CoreId::Mihomo).generate_config(&nodes[0]).unwrap();
+    let config: serde_json::Value = serde_json::from_slice(&generated.content).unwrap();
+    assert_eq!(config["proxies"][0]["username"], "synthetic-user");
+    assert_eq!(config["proxies"][0]["data-ciphers"][0], "AES-256-GCM");
+    assert_eq!(config["proxies"][0]["key-direction"], "1");
+    let generated = adapter(CoreId::Mihomo).generate_config(&nodes[1]).unwrap();
+    let config: serde_json::Value = serde_json::from_slice(&generated.content).unwrap();
+    assert!(
+        config["proxies"][0]["cert"]
+            .as_str()
+            .unwrap()
+            .contains("synthetic-client-cert")
+    );
+    assert!(
+        config["proxies"][0]["key"]
+            .as_str()
+            .unwrap()
+            .contains("synthetic-client-key")
+    );
+}
+
+#[test]
 fn mihomo_ssh_password_and_key_auth_import_without_cross_core_claims() {
     let yaml = r#"proxies:
   - name: ssh-password

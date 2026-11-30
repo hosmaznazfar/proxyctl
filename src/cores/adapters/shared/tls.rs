@@ -239,6 +239,9 @@ pub(crate) fn tls_options(node: &ProxyNode) -> Result<Option<Value>, String> {
             | Protocol::AnyTls
             | Protocol::Naive
             | Protocol::Juicity
+            | Protocol::TrustTunnel
+            | Protocol::Masque
+            | Protocol::ShadowQuic
     );
     let verify_peer_cert_by_name = option_string(node, "vcn");
     let certificate_pin = option_string(node, "pcs").or_else(|| option_string(node, "pinSHA256"));

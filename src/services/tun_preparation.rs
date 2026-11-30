@@ -8,7 +8,7 @@ use std::net::ToSocketAddrs;
 use crate::{
     cores::{CoreId, adapters, core_binary_path, managed_cores_path},
     database::{NodeDatabase, default_database_path},
-    domain::Protocol,
+    domain::{Protocol, ProxyNode},
     tun::{
         launch_spec::{CoreKind, GeneratedLaunchSpec, LaunchSpec, from_generated_config},
         privilege_broker::BrokerSocketTransport,
@@ -39,7 +39,7 @@ pub fn prepare_launch_spec(
     );
     let node = record.node;
     drop(db);
-    let peer_transport = peer_transport_for_protocol(node.protocol);
+    let peer_transport = peer_transport_for_node(&node);
 
     ensure!(
         (200..=299).contains(&expected_status),
@@ -240,9 +240,36 @@ fn build_probe_targets(
     Ok(targets)
 }
 
-fn peer_transport_for_protocol(protocol: Protocol) -> BrokerSocketTransport {
-    match protocol {
-        Protocol::Hysteria2 | Protocol::Hysteria | Protocol::Tuic => BrokerSocketTransport::Udp,
+fn peer_transport_for_node(node: &ProxyNode) -> BrokerSocketTransport {
+    match node.protocol {
+        Protocol::Hysteria2
+        | Protocol::Hysteria
+        | Protocol::Tuic
+        | Protocol::Masque
+        | Protocol::ShadowQuic => BrokerSocketTransport::Udp,
+        Protocol::TrustTunnel
+            if node.option("quic").and_then(serde_json::Value::as_bool) == Some(true)
+                || node.option("quic").and_then(serde_json::Value::as_str) == Some("true") =>
+        {
+            BrokerSocketTransport::Udp
+        }
+        Protocol::Mieru
+            if node
+                .option("transport")
+                .and_then(serde_json::Value::as_str)
+                .is_some_and(|value| value.eq_ignore_ascii_case("udp")) =>
+        {
+            BrokerSocketTransport::Udp
+        }
+        Protocol::WireGuard | Protocol::Juicity => BrokerSocketTransport::Udp,
+        Protocol::OpenVpn
+            if node
+                .option("proto")
+                .and_then(serde_json::Value::as_str)
+                .is_none_or(|value| value.eq_ignore_ascii_case("udp")) =>
+        {
+            BrokerSocketTransport::Udp
+        }
         Protocol::Vless
         | Protocol::Vmess
         | Protocol::Trojan
@@ -253,8 +280,11 @@ fn peer_transport_for_protocol(protocol: Protocol) -> BrokerSocketTransport {
         | Protocol::Http
         | Protocol::Naive
         | Protocol::Snell
-        | Protocol::Ssh => BrokerSocketTransport::Tcp,
-        Protocol::WireGuard | Protocol::Juicity => BrokerSocketTransport::Udp,
+        | Protocol::Ssh
+        | Protocol::Mieru
+        | Protocol::TrustTunnel
+        | Protocol::Sudoku
+        | Protocol::OpenVpn => BrokerSocketTransport::Tcp,
     }
 }
 
@@ -283,21 +313,44 @@ mod tests {
     }
 
     #[test]
-    fn selects_udp_for_hysteria2_and_tcp_for_stream_proxy_protocols() {
+    fn selects_udp_for_datagram_protocols_and_honors_native_transport_options() {
+        let node = |protocol, options| {
+            ProxyNode::new(
+                protocol,
+                "fixture.invalid".into(),
+                443,
+                None,
+                None,
+                None,
+                options,
+                crate::domain::SecretString::new(""),
+            )
+        };
         assert_eq!(
-            peer_transport_for_protocol(Protocol::Hysteria2),
+            peer_transport_for_node(&node(Protocol::Hysteria2, Default::default())),
             BrokerSocketTransport::Udp
         );
-        for protocol in [
-            Protocol::Vless,
-            Protocol::Vmess,
-            Protocol::Trojan,
-            Protocol::Shadowsocks,
-        ] {
-            assert_eq!(
-                peer_transport_for_protocol(protocol),
-                BrokerSocketTransport::Tcp
-            );
-        }
+        assert_eq!(
+            peer_transport_for_node(&node(Protocol::Masque, Default::default())),
+            BrokerSocketTransport::Udp
+        );
+        assert_eq!(
+            peer_transport_for_node(&node(
+                Protocol::Mieru,
+                [("transport".into(), "UDP".into())].into()
+            )),
+            BrokerSocketTransport::Udp
+        );
+        assert_eq!(
+            peer_transport_for_node(&node(
+                Protocol::TrustTunnel,
+                [("quic".into(), "true".into())].into()
+            )),
+            BrokerSocketTransport::Udp
+        );
+        assert_eq!(
+            peer_transport_for_node(&node(Protocol::Vless, Default::default())),
+            BrokerSocketTransport::Tcp
+        );
     }
 }

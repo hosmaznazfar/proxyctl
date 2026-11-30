@@ -116,6 +116,12 @@ fn skip_reason(value: &Value) -> &'static str {
             | "juicity"
             | "snell"
             | "ssh"
+            | "mieru"
+            | "trusttunnel"
+            | "masque"
+            | "shadowquic"
+            | "sudoku"
+            | "openvpn"
     ) {
         return "proxy protocol is not supported";
     }
@@ -484,6 +490,12 @@ fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         "juicity" => Protocol::Juicity,
         "snell" => Protocol::Snell,
         "ssh" => Protocol::Ssh,
+        "mieru" => Protocol::Mieru,
+        "trusttunnel" => Protocol::TrustTunnel,
+        "masque" => Protocol::Masque,
+        "shadowquic" => Protocol::ShadowQuic,
+        "sudoku" => Protocol::Sudoku,
+        "openvpn" => Protocol::OpenVpn,
         "hysteria2" | "hy2" => Protocol::Hysteria2,
         "hysteria" => Protocol::Hysteria,
         "tuic" => Protocol::Tuic,
@@ -493,7 +505,25 @@ fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         _ => return None,
     };
     let server = v.get("server")?.as_str()?.to_owned();
-    let port: u16 = v.get("port")?.as_u64()?.try_into().ok()?;
+    if p == Protocol::Mieru && v.get("port").is_some() && v.get("port-range").is_some() {
+        return None;
+    }
+    let port: u16 = if let Some(value) = v.get("port") {
+        value.as_u64()?.try_into().ok()?
+    } else if p == Protocol::OpenVpn {
+        1194
+    } else if p == Protocol::Mieru {
+        let range = v.get("port-range")?.as_str()?;
+        let (start, end) = range.split_once("-")?;
+        let start: u16 = start.parse().ok()?;
+        let end: u16 = end.parse().ok()?;
+        if start == 0 || end < start {
+            return None;
+        }
+        start
+    } else {
+        return None;
+    };
     if server.trim().is_empty() || port == 0 {
         return None;
     }
@@ -504,7 +534,11 @@ fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         Protocol::ShadowsocksR => v.get("cipher"),
         Protocol::WireGuard => v.get("public-key"),
         Protocol::Snell => v.get("userkey"),
-        Protocol::Ssh => v.get("username"),
+        Protocol::Ssh | Protocol::Mieru | Protocol::TrustTunnel => v.get("username"),
+        Protocol::Masque => v.get("public-key"),
+        Protocol::ShadowQuic => v.get("username"),
+        Protocol::Sudoku => v.get("key"),
+        Protocol::OpenVpn => v.get("username"),
         Protocol::Socks | Protocol::Http | Protocol::Naive => v.get("username"),
         _ => None,
     }
@@ -523,7 +557,9 @@ fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         | Protocol::Http
         | Protocol::Naive
         | Protocol::Snell => v.get("password").or_else(|| v.get("psk")),
-        Protocol::Ssh => v.get("password"),
+        Protocol::Ssh | Protocol::Mieru | Protocol::TrustTunnel => v.get("password"),
+        Protocol::Masque => v.get("private-key"),
+        Protocol::ShadowQuic | Protocol::OpenVpn => v.get("password"),
         _ => None,
     }
     .and_then(Value::as_str);
@@ -545,6 +581,16 @@ fn parse_proxy(v: &Value) -> Option<ProxyNode> {
                         .and_then(Value::as_str)
                         .is_some_and(|value| !value.is_empty()))
         }
+        Protocol::Mieru | Protocol::TrustTunnel => {
+            identity.is_some_and(|value| !value.trim().is_empty())
+                && secret.is_some_and(|value| !value.trim().is_empty())
+        }
+        Protocol::Masque | Protocol::ShadowQuic => {
+            identity.is_some_and(|value| !value.trim().is_empty())
+                && secret.is_some_and(|value| !value.trim().is_empty())
+        }
+        Protocol::Sudoku => identity.is_some_and(|value| !value.trim().is_empty()),
+        Protocol::OpenVpn => true,
         Protocol::Naive | Protocol::WireGuard | Protocol::Juicity => {
             identity.is_some_and(|value| !value.trim().is_empty())
                 && secret.is_some_and(|value| !value.trim().is_empty())
@@ -567,6 +613,7 @@ fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         "type",
         "server",
         "port",
+        "port-range",
         "uuid",
         "username",
         "password",
@@ -627,6 +674,57 @@ fn parse_proxy(v: &Value) -> Option<ProxyNode> {
                 "private-key" | "private-key-passphrase" | "host-key" | "host-key-algorithms"
             )
         });
+    }
+    match p {
+        Protocol::Mieru => excluded.extend([
+            "transport",
+            "multiplexing",
+            "handshake-mode",
+            "traffic-pattern",
+        ]),
+        Protocol::TrustTunnel => excluded.extend(["sni", "quic", "skip-cert-verify", "alpn"]),
+        Protocol::ShadowQuic => excluded.extend([
+            "sni",
+            "alpn",
+            "quic-versions",
+            "udp-over-stream",
+            "zero-rtt",
+            "keep-alive-interval",
+            "congestion-controller",
+            "up",
+            "down",
+            "cwnd",
+            "bbr-profile",
+            "max-datagram-frame-size",
+            "max-open-streams",
+            "recv-window-conn",
+            "recv-window",
+            "disable-mtu-discovery",
+        ]),
+        Protocol::Sudoku => excluded.extend([
+            "key",
+            "aead-method",
+            "padding-min",
+            "padding-max",
+            "table-type",
+            "custom-table",
+            "custom-tables",
+            "multiplex",
+            "httpmask",
+            "enable-pure-downlink",
+        ]),
+        Protocol::Masque => excluded.extend([
+            "uri",
+            "sni",
+            "network",
+            "congestion-controller",
+            "cwnd",
+            "bbr-profile",
+            "remote-dns-resolve",
+            "dns",
+            "handshake-timeout",
+        ]),
+        _ => {}
     }
     if p == Protocol::Vmess {
         excluded.extend(["cipher", "alterId"]);
@@ -739,6 +837,135 @@ fn parse_proxy(v: &Value) -> Option<ProxyNode> {
                     key: normalized.0.into(),
                     value: serde_json::Value::String(normalized.1),
                 });
+            }
+        }
+    }
+    if p == Protocol::Mieru {
+        for (source, target) in [
+            ("port-range", "port_range"),
+            ("transport", "transport"),
+            ("multiplexing", "multiplexing"),
+            ("handshake-mode", "handshake_mode"),
+            ("traffic-pattern", "traffic_pattern"),
+        ] {
+            if let Some(value) = v.get(source) {
+                entries.push(OptionEntry {
+                    key: target.into(),
+                    value: serde_json::Value::String(
+                        value.as_str().map(str::to_owned).unwrap_or_else(|| {
+                            serde_json::to_value(value)
+                                .map(|v| v.to_string())
+                                .unwrap_or_default()
+                        }),
+                    ),
+                });
+            }
+        }
+    }
+    if p == Protocol::TrustTunnel {
+        for (source, target) in [
+            ("sni", "sni"),
+            ("quic", "quic"),
+            ("skip-cert-verify", "insecure"),
+        ] {
+            if let Some(value) = v.get(source) {
+                entries.push(OptionEntry {
+                    key: target.into(),
+                    value: serde_json::to_value(value).ok()?,
+                });
+            }
+        }
+    }
+    if p == Protocol::Masque {
+        for key in [
+            "ip",
+            "ipv6",
+            "mtu",
+            "udp",
+            "uri",
+            "sni",
+            "skip-cert-verify",
+            "network",
+            "congestion-controller",
+            "cwnd",
+            "bbr-profile",
+            "remote-dns-resolve",
+            "dns",
+            "handshake-timeout",
+        ] {
+            if let Some(value) = v.get(key) {
+                entries.push(OptionEntry {
+                    key: key.replace('-', "_"),
+                    value: serde_json::to_value(value).ok()?,
+                });
+            }
+        }
+    }
+    if p == Protocol::ShadowQuic {
+        for key in [
+            "sni",
+            "quic-versions",
+            "udp-over-stream",
+            "zero-rtt",
+            "keep-alive-interval",
+            "congestion-controller",
+            "up",
+            "down",
+            "cwnd",
+            "bbr-profile",
+            "max-datagram-frame-size",
+            "max-open-streams",
+            "recv-window-conn",
+            "recv-window",
+            "disable-mtu-discovery",
+        ] {
+            if let Some(value) = v.get(key) {
+                entries.push(OptionEntry {
+                    key: key.replace('-', "_"),
+                    value: serde_json::to_value(value).ok()?,
+                });
+            }
+        }
+    }
+    if p == Protocol::Sudoku {
+        for (source, target) in [
+            ("aead-method", "aead_method"),
+            ("padding-min", "padding_min"),
+            ("padding-max", "padding_max"),
+            ("table-type", "table_type"),
+            ("custom-table", "custom_table"),
+            ("custom-tables", "custom_tables"),
+            ("multiplex", "multiplex"),
+            ("enable-pure-downlink", "enable_pure_downlink"),
+        ] {
+            if let Some(value) = v.get(source) {
+                entries.push(OptionEntry {
+                    key: target.into(),
+                    value: serde_json::to_value(value).ok()?,
+                });
+            }
+        }
+        if let Some(mask) = v.get("httpmask") {
+            if !has_only_keys(
+                mask,
+                &["disable", "mode", "tls", "host", "path-root", "multiplex"],
+            ) {
+                return None;
+            }
+            for (source, target) in [
+                ("disable", "httpmask_disable"),
+                ("mode", "httpmask_mode"),
+                ("tls", "httpmask_tls"),
+                ("host", "httpmask_host"),
+                ("path-root", "httpmask_path_root"),
+                ("multiplex", "httpmask_multiplex"),
+            ] {
+                if let Some(value) = mask.get(source) {
+                    entries.push(OptionEntry {
+                        key: target.into(),
+                        value: serde_json::to_value(value).ok()?,
+                    });
+                }
             }
         }
     }
@@ -1012,6 +1239,78 @@ mod tests {
         assert_eq!(parsed.len(), 2);
         assert_eq!(parsed[0].name.as_deref(), Some("mapped-name"));
         assert_eq!(parsed[1].name.as_deref(), Some("source-name"));
+    }
+
+    #[test]
+    fn imports_mieru_trusttunnel_and_masque_without_losing_native_fields() {
+        let yaml = r#"proxies:
+  - name: mieru-range
+    type: mieru
+    server: mieru.fixture.invalid
+    port-range: 2090-2099
+    transport: UDP
+    username: synthetic-user
+    password: synthetic-password
+    multiplexing: MULTIPLEXING_HIGH
+    handshake-mode: HANDSHAKE_NO_WAIT
+    traffic-pattern: ""
+  - name: trusttunnel
+    type: trusttunnel
+    server: trust.fixture.invalid
+    port: 443
+    username: synthetic-user
+    password: synthetic-password
+    sni: trust.fixture.invalid
+    quic: true
+    alpn: [h3]
+  - name: masque
+    type: masque
+    server: masque.fixture.invalid
+    port: 443
+    private-key: c3ludGhldGljLXByaXZhdGU=
+    public-key: c3ludGhldGljLXB1YmxpYw==
+    ip: 10.0.0.2/32
+    ipv6: fd00::2/128
+    mtu: 1280
+    udp: true
+"#;
+        let nodes = parse_profile(yaml).unwrap();
+        assert_eq!(nodes.len(), 3);
+        assert_eq!(nodes[0].protocol, Protocol::Mieru);
+        assert_eq!(nodes[0].port, 2090);
+        assert_eq!(
+            nodes[0].options.get("port_range").map(String::as_str),
+            Some("2090-2099")
+        );
+        assert_eq!(
+            nodes[0].options.get("transport").map(String::as_str),
+            Some("UDP")
+        );
+        assert_eq!(nodes[1].protocol, Protocol::TrustTunnel);
+        assert_eq!(
+            nodes[1].option("quic").and_then(serde_json::Value::as_bool),
+            Some(true)
+        );
+        assert_eq!(nodes[2].protocol, Protocol::Masque);
+        assert_eq!(
+            nodes[2].options.get("ip").map(String::as_str),
+            Some("10.0.0.2/32")
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_or_conflicting_mieru_port_ranges() {
+        for fields in [
+            "port: 2090\n    port-range: 2090-2099",
+            "port-range: 2099-2090",
+            "port-range: 0-10",
+            "port-range: 2090",
+        ] {
+            let yaml = format!(
+                "proxies:\n  - type: mieru\n    server: mieru.fixture.invalid\n    username: user\n    password: pass\n    {fields}\n"
+            );
+            assert!(parse_profile(&yaml).unwrap().is_empty(), "{fields}");
+        }
     }
 
     #[test]

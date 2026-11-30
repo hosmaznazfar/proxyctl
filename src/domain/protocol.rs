@@ -22,6 +22,12 @@ pub enum Protocol {
     Juicity,
     Snell,
     Ssh,
+    Mieru,
+    TrustTunnel,
+    Masque,
+    ShadowQuic,
+    Sudoku,
+    OpenVpn,
 }
 
 impl Protocol {
@@ -66,6 +72,12 @@ impl Protocol {
             Self::Juicity => "juicity",
             Self::Snell => "snell",
             Self::Ssh => "ssh",
+            Self::Mieru => "mieru",
+            Self::TrustTunnel => "trusttunnel",
+            Self::Masque => "masque",
+            Self::ShadowQuic => "shadowquic",
+            Self::Sudoku => "sudoku",
+            Self::OpenVpn => "openvpn",
         }
     }
 }
