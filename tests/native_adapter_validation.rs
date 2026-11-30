@@ -382,6 +382,18 @@ fn validates_native_snell_outbounds() {
 fn validates_native_mihomo_extended_protocol_outbounds() {
     use proxyctl::parser::mihomo;
     let input = r#"proxies:
+  - name: snell-shadow-tls
+    type: snell
+    server: snell-shadow.fixture.invalid
+    port: 44046
+    psk: synthetic-psk
+    version: 4
+    obfs-opts:
+      mode: shadow-tls
+      host: www.example.invalid
+      password: synthetic-shadow-tls-password
+      version: 2
+      alpn: [h2, http/1.1]
   - name: ss-shadow-tls
     type: ss
     server: ss-shadow.fixture.invalid

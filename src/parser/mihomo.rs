@@ -820,19 +820,42 @@ fn parse_proxy(v: &Value) -> Option<ProxyNode> {
         entries.retain(|entry| entry.key != "mode" && entry.key != "udp");
         if let Some(value) = v.get("obfs-opts") {
             let object = value.as_mapping()?;
-            if object
-                .keys()
-                .any(|key| !matches!(key.as_str(), Some("mode" | "host")))
-            {
+            if object.keys().any(|key| {
+                !matches!(
+                    key.as_str(),
+                    Some("mode" | "host" | "password" | "version" | "alpn")
+                )
+            }) {
                 return None;
             }
-            for (source, target) in [("mode", "obfs_mode"), ("host", "obfs_host")] {
+            for (source, target) in [
+                ("mode", "obfs_mode"),
+                ("host", "obfs_host"),
+                ("password", "obfs_password"),
+                ("version", "obfs_version"),
+            ] {
                 if let Some(value) = value.get(source) {
+                    let normalized = if source == "version" {
+                        serde_json::Value::String(value.as_u64()?.to_string())
+                    } else {
+                        serde_json::Value::String(value.as_str()?.to_owned())
+                    };
                     entries.push(OptionEntry {
                         key: target.into(),
-                        value: serde_json::Value::String(value.as_str()?.to_owned()),
+                        value: normalized,
                     });
                 }
+            }
+            if let Some(value) = value.get("alpn") {
+                let alpn = value
+                    .as_sequence()?
+                    .iter()
+                    .map(|item| item.as_str().map(str::to_owned))
+                    .collect::<Option<Vec<_>>>()?;
+                entries.push(OptionEntry {
+                    key: "obfs_alpn".into(),
+                    value: serde_json::json!(alpn),
+                });
             }
         }
         for key in ["version", "reuse", "mode", "udp"] {

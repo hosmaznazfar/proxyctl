@@ -294,6 +294,9 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
             "network",
             "obfs_mode",
             "obfs_host",
+            "obfs_password",
+            "obfs_version",
+            "obfs_alpn",
             "snell_mode",
         ],
         Protocol::Mieru => &[
@@ -658,9 +661,37 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
             return Err("Snell network must be tcp, udp, or both".into());
         }
         if let Some(value) = option_string(node, "obfs_mode")
-            && !matches!(value, "none" | "http")
+            && !matches!(value, "none" | "http" | "shadow-tls")
         {
-            return Err("Snell obfs_mode must be none or http".into());
+            return Err("Snell obfs_mode must be none, http or shadow-tls".into());
+        }
+        if option_string(node, "obfs_mode") == Some("shadow-tls") {
+            if option_string(node, "obfs_host").is_none_or(str::is_empty)
+                || option_string(node, "obfs_password").is_none_or(str::is_empty)
+            {
+                return Err("Snell shadow-tls obfuscation requires host and password".into());
+            }
+            if let Some(version) = option_string(node, "obfs_version")
+                && !["1", "2", "3"].contains(&version)
+            {
+                return Err("Snell shadow-tls version must be 1, 2 or 3".into());
+            }
+            if let Some(alpn) = node.option("obfs_alpn")
+                && (!alpn.is_array()
+                    || alpn.as_array().is_some_and(|values| {
+                        values.is_empty()
+                            || values
+                                .iter()
+                                .any(|value| value.as_str().is_none_or(str::is_empty))
+                    }))
+            {
+                return Err("Snell shadow-tls ALPN must be a non-empty list of strings".into());
+            }
+        } else if ["obfs_password", "obfs_version", "obfs_alpn"]
+            .iter()
+            .any(|key| node.option(key).is_some())
+        {
+            return Err("Snell shadow-tls options require obfs_mode: shadow-tls".into());
         }
         if let Some(value) = option_string(node, "snell_mode")
             && !matches!(value, "default" | "unshaped" | "unsafe-raw")
@@ -791,11 +822,12 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         {
             return Err("Hysteria2 Gecko packet-size range is invalid".into());
         }
-    } else if (node.protocol != Protocol::Hysteria
+    } else if node.protocol != Protocol::Hysteria
         && node.protocol != Protocol::ShadowsocksR
-        && option_string(node, "obfs").is_some())
-        || option_string(node, "obfs-password").is_some()
-        || option_string(node, "obfs_password").is_some()
+        && node.protocol != Protocol::Snell
+        && (option_string(node, "obfs").is_some()
+            || option_string(node, "obfs-password").is_some()
+            || option_string(node, "obfs_password").is_some())
     {
         return Err("Hysteria2 obfuscation options are only valid for Hysteria2".into());
     }

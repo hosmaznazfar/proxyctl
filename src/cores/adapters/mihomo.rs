@@ -37,6 +37,7 @@ const CAPABILITIES: CoreCapabilities = CoreCapabilities {
     wireguard_udp: true,
     juicity: true,
     snell: true,
+    snell_shadow_tls: true,
     ssh: true,
     mieru: true,
     trusttunnel: true,
@@ -139,6 +140,19 @@ impl CoreAdapter for MihomoAdapter {
                     let mut obfs = json!({"mode": mode});
                     if let Some(host) = option_string(node, "obfs_host") {
                         obfs["host"] = json!(host);
+                    }
+                    if let Some(password) = option_string(node, "obfs_password") {
+                        obfs["password"] = json!(password);
+                    }
+                    if let Some(version) = option_string(node, "obfs_version") {
+                        obfs["version"] = json!(
+                            version
+                                .parse::<u8>()
+                                .expect("validated Snell ShadowTLS version")
+                        );
+                    }
+                    if let Some(alpn) = node.option("obfs_alpn") {
+                        obfs["alpn"] = alpn.clone();
                     }
                     v["obfs-opts"] = obfs;
                 }

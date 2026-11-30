@@ -37,6 +37,7 @@ const CAPABILITIES: CoreCapabilities = CoreCapabilities {
     wireguard_udp: false,
     juicity: true,
     snell: true,
+    snell_shadow_tls: false,
     ssh: false,
     mieru: false,
     trusttunnel: false,

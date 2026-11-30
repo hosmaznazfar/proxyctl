@@ -51,7 +51,7 @@ Proxyctl's domain enum currently models twenty-two protocols:
 - NaiveProxy
 - WireGuard
 - Juicity
-- Snell (sing-box native JSON and Mihomo YAML; sing-box v4/v6, Mihomo v1-v6)
+- Snell (sing-box native JSON and Mihomo YAML; sing-box v4/v6, Mihomo v1-v6; Mihomo-only ShadowTLS obfuscation fields)
 - SSH (Mihomo YAML; password or private-key path)
 - Mieru (Mihomo YAML; TCP/UDP transport, single port or port range)
 - TrustTunnel (Mihomo YAML; HTTP/2 and QUIC options)
