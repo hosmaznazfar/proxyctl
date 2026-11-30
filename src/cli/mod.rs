@@ -171,7 +171,7 @@ enum Command {
         #[arg(long)]
         developer_details: bool,
     },
-    /// Import proxy URLs from a newline-delimited text file.
+    /// Import proxy links or supported structured profile files.
     Import {
         /// Text file containing one proxy URL per line.
         file: PathBuf,

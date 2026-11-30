@@ -242,10 +242,19 @@ fn build_probe_targets(
 
 fn peer_transport_for_protocol(protocol: Protocol) -> BrokerSocketTransport {
     match protocol {
-        Protocol::Hysteria2 => BrokerSocketTransport::Udp,
-        Protocol::Vless | Protocol::Vmess | Protocol::Trojan | Protocol::Shadowsocks => {
-            BrokerSocketTransport::Tcp
-        }
+        Protocol::Hysteria2 | Protocol::Hysteria | Protocol::Tuic => BrokerSocketTransport::Udp,
+        Protocol::Vless
+        | Protocol::Vmess
+        | Protocol::Trojan
+        | Protocol::Shadowsocks
+        | Protocol::ShadowsocksR
+        | Protocol::AnyTls
+        | Protocol::Socks
+        | Protocol::Http
+        | Protocol::Naive
+        | Protocol::Snell
+        | Protocol::Ssh => BrokerSocketTransport::Tcp,
+        Protocol::WireGuard | Protocol::Juicity => BrokerSocketTransport::Udp,
     }
 }
 

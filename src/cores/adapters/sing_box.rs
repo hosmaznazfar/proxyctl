@@ -20,12 +20,23 @@ use super::{
 const CAPABILITIES: CoreCapabilities = CoreCapabilities {
     name: "sing-box",
     shadowsocks_plugins: true,
+    shadowsocksr: false,
     reality_requires_tcp_grpc_xhttp: false,
     reality_disallows_legacy_transport: true,
     vmess_xhttp: false,
     xhttp_auto_mode: true,
     websocket_early_data_header: None,
     hysteria2: true,
+    hysteria: true,
+    tuic: true,
+    anytls: true,
+    naive: true,
+    wireguard: true,
+    wireguard_workers: true,
+    wireguard_udp: false,
+    juicity: true,
+    snell: true,
+    ssh: false,
     reality_vless: true,
     reality_vmess: false,
     reality_optional_fields: false,
@@ -85,11 +96,168 @@ impl CoreAdapter for SingBoxAdapter {
                 "method": node.identity.as_ref().map(|v| v.expose()).unwrap_or_default(),
                 "password": node.secret.as_ref().map(|v| v.expose()).unwrap_or_default()
             }),
+            Protocol::ShadowsocksR => unreachable!("ShadowsocksR rejected by compatibility"),
             Protocol::Hysteria2 => json!({
                 "type": "hysteria2", "tag": "proxy", "server": node.server, "server_port": node.port,
                 "password": node.secret.as_ref().map(|v| v.expose()).unwrap_or_default()
             }),
+            Protocol::Hysteria => {
+                json!({"type":"hysteria","tag":"proxy","server":node.server,"server_port":node.port})
+            }
+            Protocol::Snell => {
+                let version = option_string(node, "version")
+                    .unwrap_or("4")
+                    .parse::<u8>()
+                    .expect("validated Snell version");
+                let mut v = json!({"type":"snell","tag":"proxy","server":node.server,"server_port":node.port,"version":version,"psk":node.secret.as_ref().map(|x|x.expose()).unwrap_or_default()});
+                for key in ["userkey", "obfs_mode", "obfs_host", "snell_mode", "network"] {
+                    if let Some(value) = option_string(node, key) {
+                        let target = if key == "snell_mode" { "mode" } else { key };
+                        v[target] = json!(value);
+                    }
+                }
+                if let Some(value) = option_string(node, "reuse") {
+                    v["reuse"] = json!(value == "true");
+                }
+                v
+            }
+            Protocol::Juicity => {
+                json!({"type":"juicity","tag":"proxy","server":node.server,"server_port":node.port,"uuid":node.identity.as_ref().map(|v|v.expose()).unwrap_or_default(),"password":node.secret.as_ref().map(|v|v.expose()).unwrap_or_default()})
+            }
+            Protocol::Tuic => {
+                json!({"type":"tuic","tag":"proxy","server":node.server,"server_port":node.port,"uuid":node.identity.as_ref().map(|v|v.expose()).unwrap_or_default(),"password":node.secret.as_ref().map(|v|v.expose()).unwrap_or_default()})
+            }
+            Protocol::AnyTls => {
+                json!({"type":"anytls","tag":"proxy","server":node.server,"server_port":node.port,"password":node.secret.as_ref().map(|v|v.expose()).unwrap_or_default()})
+            }
+            Protocol::Socks => {
+                let mut v = json!({"type":"socks","tag":"proxy","server":node.server,"server_port":node.port});
+                if let Some(u) = &node.identity {
+                    v["username"] = json!(u.expose());
+                }
+                if let Some(p) = &node.secret {
+                    v["password"] = json!(p.expose());
+                }
+                v
+            }
+            Protocol::WireGuard => {
+                let mut outbound = json!({
+                    "type": "wireguard", "tag": "proxy", "server": node.server, "server_port": node.port,
+                    "private_key": node.secret.as_ref().map(|v| v.expose()).unwrap_or_default(),
+                    "peer_public_key": node.identity.as_ref().map(|v| v.expose()).unwrap_or_default(),
+                    "local_address": option_string(node, "local_address").unwrap_or_default().split(',').map(str::trim).collect::<Vec<_>>(),
+                });
+                if let Some(value) = option_string(node, "pre_shared_key") {
+                    outbound["pre_shared_key"] = json!(value);
+                }
+                if let Some(value) = option_string(node, "mtu") {
+                    outbound["mtu"] = json!(value.parse::<u16>().expect("validated WireGuard MTU"));
+                }
+                if let Some(value) = option_string(node, "reserved") {
+                    outbound["reserved"] = json!(
+                        value
+                            .split(',')
+                            .map(|v| v
+                                .trim()
+                                .parse::<u8>()
+                                .expect("validated WireGuard reserved byte"))
+                            .collect::<Vec<_>>()
+                    );
+                }
+                for key in ["persistent_keepalive_interval", "workers"] {
+                    if let Some(value) = option_string(node, key) {
+                        outbound[key] = json!(
+                            value
+                                .parse::<u16>()
+                                .expect("validated WireGuard numeric option")
+                        );
+                    }
+                }
+                outbound
+            }
+            Protocol::Naive => {
+                json!({"type":"naive","tag":"proxy","server":node.server,"server_port":node.port,"username":node.identity.as_ref().map(|v|v.expose()).unwrap_or_default(),"password":node.secret.as_ref().map(|v|v.expose()).unwrap_or_default()})
+            }
+            Protocol::Ssh => unreachable!("SSH rejected by compatibility"),
+            Protocol::Http => {
+                let mut v = json!({"type":"http","tag":"proxy","server":node.server,"server_port":node.port});
+                if let Some(u) = &node.identity {
+                    v["username"] = json!(u.expose());
+                }
+                if let Some(p) = &node.secret {
+                    v["password"] = json!(p.expose());
+                }
+                v
+            }
         };
+        if node.protocol == Protocol::Hysteria {
+            if let Some(auth) = &node.secret {
+                outbound["auth_str"] = json!(auth.expose());
+            }
+            if let Some(value) = option_string(node, "obfs") {
+                outbound["obfs"] = json!(value);
+            }
+            for key in ["up_mbps", "down_mbps", "recv_window_conn", "recv_window"] {
+                if let Some(value) = option_string(node, key) {
+                    outbound[key] = json!(
+                        value
+                            .parse::<u64>()
+                            .expect("validated Hysteria numeric option")
+                    );
+                }
+            }
+            if let Some(value) = option_string(node, "disable_mtu_discovery") {
+                outbound["disable_mtu_discovery"] = json!(value == "true");
+            }
+            if let Some(value) = option_string(node, "protocol") {
+                outbound["network"] = json!(value);
+            }
+        }
+        if node.protocol == Protocol::AnyTls {
+            for key in [
+                "idle_session_check_interval",
+                "idle_session_timeout",
+                "min_idle_session",
+            ] {
+                if let Some(value) = option_string(node, key) {
+                    outbound[key] = if key.starts_with("min_") || key.starts_with("max_") {
+                        json!(
+                            value
+                                .parse::<u32>()
+                                .expect("validated AnyTLS session count")
+                        )
+                    } else {
+                        json!(if value.ends_with("s") {
+                            value.to_owned()
+                        } else {
+                            format!("{value}s")
+                        })
+                    };
+                }
+            }
+        }
+        if node.protocol == Protocol::Juicity
+            && let Some(value) = option_string(node, "congestion_control")
+        {
+            outbound["congestion_control"] = json!(value);
+        }
+        if node.protocol == Protocol::Tuic {
+            for key in ["congestion_control", "udp_relay_mode"] {
+                if let Some(value) = option_string(node, key) {
+                    outbound[key] = json!(value);
+                }
+            }
+            if let Some(value) = option_string(node, "zero_rtt_handshake") {
+                outbound["zero_rtt_handshake"] = json!(value == "true");
+            }
+            if let Some(value) = option_string(node, "heartbeat") {
+                outbound["heartbeat"] = json!(if value.ends_with("s") {
+                    value.to_owned()
+                } else {
+                    format!("{value}s")
+                });
+            }
+        }
         if let Some(plugin) = shadowsocks_plugin(node).map_err(anyhow::Error::msg)? {
             outbound["plugin"] = json!(plugin.sing_box_name);
             outbound["plugin_opts"] = json!(plugin.sing_box_options);
@@ -203,6 +371,9 @@ impl CoreAdapter for SingBoxAdapter {
                 .as_object_mut()
                 .expect("outbound object")
                 .insert("tls".into(), tls);
+        }
+        if node.protocol == Protocol::Tuic && option_string(node, "disable_sni") == Some("true") {
+            outbound["tls"]["disable_sni"] = json!(true);
         }
         json_config(json!({ "outbounds": [outbound] }))
     }

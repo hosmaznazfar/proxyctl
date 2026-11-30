@@ -20,12 +20,23 @@ use super::{
 const CAPABILITIES: CoreCapabilities = CoreCapabilities {
     name: "Mihomo",
     shadowsocks_plugins: true,
+    shadowsocksr: true,
     reality_requires_tcp_grpc_xhttp: false,
     reality_disallows_legacy_transport: true,
     vmess_xhttp: false,
     xhttp_auto_mode: true,
     websocket_early_data_header: None,
     hysteria2: true,
+    hysteria: true,
+    tuic: true,
+    anytls: true,
+    naive: true,
+    wireguard: true,
+    wireguard_workers: false,
+    wireguard_udp: true,
+    juicity: true,
+    snell: true,
+    ssh: true,
     reality_vless: true,
     reality_vmess: false,
     reality_optional_fields: false,
@@ -83,10 +94,211 @@ impl CoreAdapter for MihomoAdapter {
             Protocol::Shadowsocks => {
                 json!({"name":name,"type":"ss","server":node.server,"port":node.port,"cipher":node.identity.as_ref().map(|v|v.expose()).unwrap_or_default(),"password":node.secret.as_ref().map(|v|v.expose()).unwrap_or_default()})
             }
+            Protocol::ShadowsocksR => {
+                json!({"name":name,"type":"ssr","server":node.server,"port":node.port,"cipher":node.identity.as_ref().map(|v|v.expose()).unwrap_or_default(),"password":node.secret.as_ref().map(|v|v.expose()).unwrap_or_default()})
+            }
             Protocol::Hysteria2 => {
                 json!({"name":name,"type":"hysteria2","server":node.server,"port":node.port,"password":node.secret.as_ref().map(|v|v.expose()).unwrap_or_default()})
             }
+            Protocol::Hysteria => {
+                json!({"name":name,"type":"hysteria","server":node.server,"port":node.port})
+            }
+            Protocol::Ssh => {
+                let mut v = json!({"name":name,"type":"ssh","server":node.server,"port":node.port,"username":node.identity.as_ref().map(|x|x.expose()).unwrap_or_default()});
+                if let Some(password) = &node.secret {
+                    v["password"] = json!(password.expose());
+                }
+                for key in ["private-key", "private-key-passphrase", "host-key"] {
+                    if let Some(value) = option_string(node, key) {
+                        v[key] = json!(value);
+                    }
+                }
+                if let Some(value) = node.option("host-key-algorithms") {
+                    v["host-key-algorithms"] = value.clone();
+                }
+                v
+            }
+            Protocol::Snell => {
+                let mut v = json!({"name":name,"type":"snell","server":node.server,"port":node.port,"psk":node.secret.as_ref().map(|x|x.expose()).unwrap_or_default()});
+                if let Some(value) = option_string(node, "version") {
+                    v["version"] = json!(value.parse::<u8>().expect("validated Snell version"));
+                }
+                for (source, target) in [("userkey", "userkey"), ("mode", "mode")] {
+                    if let Some(value) = option_string(node, source) {
+                        v[target] = json!(value);
+                    }
+                }
+                if let Some(mode) = option_string(node, "obfs_mode") {
+                    let mut obfs = json!({"mode": mode});
+                    if let Some(host) = option_string(node, "obfs_host") {
+                        obfs["host"] = json!(host);
+                    }
+                    v["obfs-opts"] = obfs;
+                }
+                if let Some(value) = option_string(node, "reuse") {
+                    v["reuse"] = json!(value == "true");
+                }
+                if let Some(value) = option_string(node, "network") {
+                    v["udp"] = json!(value.contains("udp"));
+                }
+                v
+            }
+            Protocol::Juicity => {
+                json!({"name":name,"type":"juicity","server":node.server,"port":node.port,"uuid":node.identity.as_ref().map(|v|v.expose()).unwrap_or_default(),"password":node.secret.as_ref().map(|v|v.expose()).unwrap_or_default()})
+            }
+            Protocol::Tuic => {
+                json!({"name":name,"type":"tuic","server":node.server,"port":node.port,"uuid":node.identity.as_ref().map(|v|v.expose()).unwrap_or_default(),"password":node.secret.as_ref().map(|v|v.expose()).unwrap_or_default()})
+            }
+            Protocol::AnyTls => {
+                json!({"name":name,"type":"anytls","server":node.server,"port":node.port,"password":node.secret.as_ref().map(|v|v.expose()).unwrap_or_default()})
+            }
+            Protocol::Socks => {
+                let mut v =
+                    json!({"name":name,"type":"socks5","server":node.server,"port":node.port});
+                if let Some(u) = &node.identity {
+                    v["username"] = json!(u.expose());
+                }
+                if let Some(p) = &node.secret {
+                    v["password"] = json!(p.expose());
+                }
+                v
+            }
+            Protocol::WireGuard => {
+                let mut proxy = json!({
+                    "name": name, "type": "wireguard", "server": node.server, "port": node.port,
+                    "private-key": node.secret.as_ref().map(|v| v.expose()).unwrap_or_default(),
+                    "public-key": node.identity.as_ref().map(|v| v.expose()).unwrap_or_default(),
+                    "udp": option_string(node, "udp").map(|v| v == "true").unwrap_or(true),
+                });
+                if let Some(addresses) = option_string(node, "local_address") {
+                    for address in addresses.split(',').map(str::trim) {
+                        if address.contains(':') {
+                            proxy["ipv6"] = json!(address);
+                        } else {
+                            proxy["ip"] = json!(address);
+                        }
+                    }
+                }
+                if let Some(value) = option_string(node, "pre_shared_key") {
+                    proxy["pre-shared-key"] = json!(value);
+                }
+                if let Some(value) = option_string(node, "mtu") {
+                    proxy["mtu"] = json!(value.parse::<u16>().expect("validated WireGuard MTU"));
+                }
+                if let Some(value) = option_string(node, "reserved") {
+                    proxy["reserved"] = json!(
+                        value
+                            .split(',')
+                            .map(|v| v
+                                .trim()
+                                .parse::<u8>()
+                                .expect("validated WireGuard reserved byte"))
+                            .collect::<Vec<_>>()
+                    );
+                }
+                if let Some(value) = option_string(node, "persistent_keepalive_interval") {
+                    proxy["persistent-keepalive"] =
+                        json!(value.parse::<u16>().expect("validated WireGuard keepalive"));
+                }
+                proxy
+            }
+            Protocol::Naive => {
+                json!({"name":name,"type":"naive","server":node.server,"port":node.port,"username":node.identity.as_ref().map(|v|v.expose()).unwrap_or_default(),"password":node.secret.as_ref().map(|v|v.expose()).unwrap_or_default()})
+            }
+            Protocol::Http => {
+                let mut v =
+                    json!({"name":name,"type":"http","server":node.server,"port":node.port});
+                if let Some(u) = &node.identity {
+                    v["username"] = json!(u.expose());
+                }
+                if let Some(p) = &node.secret {
+                    v["password"] = json!(p.expose());
+                }
+                v
+            }
         };
+        if node.protocol == Protocol::ShadowsocksR {
+            for key in ["protocol", "obfs", "protocol-param", "obfs-param"] {
+                if let Some(value) = option_string(node, key) {
+                    proxy[key] = json!(value);
+                }
+            }
+            for key in ["udp", "uot"] {
+                if let Some(value) = option_string(node, key) {
+                    proxy[key] = json!(matches!(value, "true" | "1"));
+                }
+            }
+        }
+        if node.protocol == Protocol::Hysteria {
+            if let Some(auth) = &node.secret {
+                proxy["auth"] = json!(auth.expose());
+            }
+            if let Some(value) = option_string(node, "obfs") {
+                proxy["obfs"] = json!(value);
+            }
+            for (source, target) in [
+                ("up_mbps", "up"),
+                ("down_mbps", "down"),
+                ("recv_window_conn", "recv-window-conn"),
+                ("recv_window", "recv-window"),
+            ] {
+                if let Some(value) = option_string(node, source) {
+                    proxy[target] = json!(
+                        value
+                            .parse::<u64>()
+                            .expect("validated Hysteria numeric option")
+                    );
+                }
+            }
+            if let Some(value) = option_string(node, "disable_mtu_discovery") {
+                proxy["disable-mtu-discovery"] = json!(value == "true");
+            }
+        }
+        if node.protocol == Protocol::AnyTls {
+            for (source, target) in [
+                ("idle_session_check_interval", "idle-session-check-interval"),
+                ("idle_session_timeout", "idle-session-timeout"),
+                ("min_idle_session", "min-idle-session"),
+            ] {
+                if let Some(value) = option_string(node, source) {
+                    proxy[target] = if source.starts_with("min_") || source.starts_with("max_") {
+                        json!(
+                            value
+                                .parse::<u32>()
+                                .expect("validated AnyTLS session count")
+                        )
+                    } else {
+                        json!(format!("{}s", value.strip_suffix("s").unwrap_or(value)))
+                    };
+                }
+            }
+        }
+        if node.protocol == Protocol::Juicity
+            && let Some(value) = option_string(node, "congestion_control")
+        {
+            proxy["congestion-controller"] = json!(value);
+        }
+        if node.protocol == Protocol::Tuic {
+            if let Some(value) = option_string(node, "congestion_control") {
+                proxy["congestion-controller"] = json!(value);
+            }
+            if let Some(value) = option_string(node, "udp_relay_mode") {
+                proxy["udp-relay-mode"] = json!(value);
+            }
+            if let Some(value) = option_string(node, "zero_rtt_handshake") {
+                proxy["fast-open"] = json!(value == "true");
+            }
+            if let Some(value) = option_string(node, "heartbeat") {
+                proxy["heartbeat-interval"] =
+                    json!(value.parse::<u64>().expect("validated TUIC heartbeat"));
+            }
+            if option_string(node, "disable_sni") == Some("true") {
+                proxy["disable-sni"] = json!(true);
+            }
+            if option_string(node, "reduce_rtt") == Some("true") {
+                proxy["reduce-rtt"] = json!(true);
+            }
+        }
         if let Some(plugin) = shadowsocks_plugin(node).map_err(anyhow::Error::msg)? {
             proxy["plugin"] = json!(plugin.mihomo_name);
             proxy["plugin-opts"] = plugin.mihomo_options;

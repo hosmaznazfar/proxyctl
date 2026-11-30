@@ -663,3 +663,18 @@ fn reality_mldsa65_verify_maps_only_to_xray() {
         "verification-key"
     );
 }
+
+#[test]
+fn certificate_verification_override_is_rejected_when_tls_is_disabled() {
+    let node = parse_proxy_url(
+        "vless://11111111-1111-4111-8111-111111111111@example.com:443?insecure=true",
+    )
+    .unwrap();
+
+    for core in [CoreId::SingBox, CoreId::Xray, CoreId::Mihomo] {
+        assert_ne!(
+            adapter(core).compatibility(&node).status,
+            CompatibilityStatus::Supported
+        );
+    }
+}

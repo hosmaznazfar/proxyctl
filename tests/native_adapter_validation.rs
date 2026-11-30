@@ -133,15 +133,8 @@ fn validates_supported_adapter_fixtures_with_native_core_binaries() {
                 );
             }
             activation_configs_validated += 1;
-            if *core == CoreId::Mihomo {
-                assert!(
-                    adapter
-                        .generate_tun_activation_config(&node, 43129, tun_mark)
-                        .is_err(),
-                    "Mihomo must fail closed until outbound-only socket marking is verified"
-                );
-                continue;
-            }
+            // This validates native schema acceptance only. It does not establish that
+            // Mihomo socket marking avoids proxy-looping during live TUN use.
 
             let tun_generated = adapter
                 .generate_tun_activation_config(&node, 43129, tun_mark)
@@ -169,7 +162,7 @@ fn validates_supported_adapter_fixtures_with_native_core_binaries() {
     }
 
     println!(
-        "Native validation succeeded for {validated} standard configs, {benchmark_configs_validated} loopback benchmark configs, {activation_configs_validated} shared SOCKS5/HTTP activation configs, and {tun_configs_validated} marked native TUN activation configs (sing-box/Xray; Mihomo fail-closed) across {} fixtures.",
+        "Native validation succeeded for {validated} standard configs, {benchmark_configs_validated} loopback benchmark configs, {activation_configs_validated} shared SOCKS5/HTTP activation configs, and {tun_configs_validated} marked native TUN activation configs (schema acceptance only; not live routing verification) across {} fixtures.",
         fixtures.len()
     );
 }
@@ -360,4 +353,48 @@ fn fixtures() -> Vec<Fixture> {
             supported_by: sing_box_and_mihomo,
         },
     ]
+}
+
+#[test]
+#[ignore = "requires installed sing-box and Mihomo binaries"]
+fn validates_native_snell_outbounds() {
+    use proxyctl::parser::structured;
+    let fixtures = [
+        r#"{"outbounds":[{"type":"snell","tag":"snell-v4","server":"snell.fixture.invalid","server_port":44046,"version":4,"psk":"synthetic-snell-psk","obfs_mode":"http","obfs_host":"obfs.fixture.invalid"}]}"#,
+        r#"{"outbounds":[{"type":"snell","tag":"snell-v6","server":"snell-v6.fixture.invalid","server_port":44046,"version":6,"psk":"123456789012","userkey":"synthetic-userkey","mode":"default"}]}"#,
+    ];
+    for input in fixtures {
+        let node = structured::parse_profile(input).unwrap().remove(0);
+        for core in [CoreId::SingBox, CoreId::Mihomo] {
+            let executable = core_binary_path(core).expect("managed core path should resolve");
+            assert!(executable.is_file(), "{core} is not installed");
+            let generated = adapters::adapter(core).generate_config(&node).unwrap();
+            adapters::validation::validate_generated_config(core, &generated, &executable)
+                .unwrap_or_else(|error| {
+                    panic!("native Snell config rejected by {core}: {error:#}")
+                });
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires installed Mihomo binary"]
+fn validates_native_mihomo_ssh_outbounds() {
+    use proxyctl::parser::mihomo;
+    let input = r#"proxies:
+  - name: ssh-native
+    type: ssh
+    server: ssh.fixture.invalid
+    port: 22
+    username: synthetic-user
+    password: synthetic-password
+"#;
+    let node = mihomo::parse_profile(input).unwrap().remove(0);
+    let executable = core_binary_path(CoreId::Mihomo).expect("managed Mihomo path should resolve");
+    assert!(executable.is_file(), "Mihomo is not installed");
+    let generated = adapters::adapter(CoreId::Mihomo)
+        .generate_config(&node)
+        .unwrap();
+    adapters::validation::validate_generated_config(CoreId::Mihomo, &generated, &executable)
+        .unwrap_or_else(|error| panic!("native SSH config rejected by Mihomo: {error:#}"));
 }

@@ -11,12 +11,23 @@ use super::{
 pub(crate) struct CoreCapabilities {
     pub(crate) name: &'static str,
     pub(crate) shadowsocks_plugins: bool,
+    pub(crate) shadowsocksr: bool,
     pub(crate) reality_requires_tcp_grpc_xhttp: bool,
     pub(crate) reality_disallows_legacy_transport: bool,
     pub(crate) vmess_xhttp: bool,
     pub(crate) xhttp_auto_mode: bool,
     pub(crate) websocket_early_data_header: Option<&'static str>,
     pub(crate) hysteria2: bool,
+    pub(crate) hysteria: bool,
+    pub(crate) tuic: bool,
+    pub(crate) anytls: bool,
+    pub(crate) naive: bool,
+    pub(crate) wireguard: bool,
+    pub(crate) wireguard_workers: bool,
+    pub(crate) wireguard_udp: bool,
+    pub(crate) juicity: bool,
+    pub(crate) snell: bool,
+    pub(crate) ssh: bool,
     pub(crate) reality_vless: bool,
     pub(crate) reality_vmess: bool,
     pub(crate) reality_optional_fields: bool,
@@ -113,6 +124,89 @@ pub(crate) fn validate_for_core(
 
     // Report valid Hysteria2 nodes as unsupported only after validating
     // their shared protocol semantics, so malformed source values remain Invalid.
+    if node.protocol == Protocol::Juicity && !capabilities.juicity {
+        return Err(Compatibility::unsupported(format!(
+            "{core} does not implement Juicity"
+        )));
+    }
+    if node.protocol == Protocol::Ssh && !capabilities.ssh {
+        return Err(Compatibility::unsupported(format!(
+            "{core} does not implement SSH proxy outbounds"
+        )));
+    }
+    if node.protocol == Protocol::Snell && !capabilities.snell {
+        return Err(Compatibility::unsupported(format!(
+            "{core} does not implement Snell"
+        )));
+    }
+    if node.protocol == Protocol::Snell && capabilities.name == "sing-box" {
+        let version = option_string(node, "version").unwrap_or("4");
+        if !matches!(version, "4" | "6") {
+            return Err(Compatibility::unsupported(
+                "sing-box supports Snell versions 4 and 6",
+            ));
+        }
+    }
+    if node.protocol == Protocol::WireGuard && !capabilities.wireguard {
+        return Err(Compatibility::unsupported(format!(
+            "{core} does not implement WireGuard"
+        )));
+    }
+    if node.protocol == Protocol::WireGuard {
+        if option_string(node, "workers").is_some() && !capabilities.wireguard_workers {
+            return Err(Compatibility::unsupported(format!(
+                "{core} does not support the WireGuard workers option"
+            )));
+        }
+        if option_string(node, "udp") == Some("false") && !capabilities.wireguard_udp {
+            return Err(Compatibility::unsupported(format!(
+                "{core} cannot disable UDP for WireGuard"
+            )));
+        }
+        let addresses = option_string(node, "local_address")
+            .unwrap_or_default()
+            .split(',')
+            .map(str::trim)
+            .collect::<Vec<_>>();
+        let ipv4_count = addresses
+            .iter()
+            .filter(|address| !address.contains(':'))
+            .count();
+        let ipv6_count = addresses
+            .iter()
+            .filter(|address| address.contains(':'))
+            .count();
+        if (ipv4_count > 1 || ipv6_count > 1) && core.eq_ignore_ascii_case("mihomo") {
+            return Err(Compatibility::unsupported(
+                "Mihomo WireGuard supports one IPv4 and one IPv6 local address",
+            ));
+        }
+    }
+    if node.protocol == Protocol::Naive && !capabilities.naive {
+        return Err(Compatibility::unsupported(format!(
+            "{core} does not implement NaiveProxy"
+        )));
+    }
+    if node.protocol == Protocol::ShadowsocksR && !capabilities.shadowsocksr {
+        return Err(Compatibility::unsupported(format!(
+            "{core} does not implement ShadowsocksR"
+        )));
+    }
+    if node.protocol == Protocol::AnyTls && !capabilities.anytls {
+        return Err(Compatibility::unsupported(format!(
+            "{core} does not implement AnyTLS"
+        )));
+    }
+    if node.protocol == Protocol::Tuic && !capabilities.tuic {
+        return Err(Compatibility::unsupported(format!(
+            "{core} does not implement TUIC"
+        )));
+    }
+    if node.protocol == Protocol::Hysteria && !capabilities.hysteria {
+        return Err(Compatibility::unsupported(format!(
+            "{core} does not implement Hysteria"
+        )));
+    }
     if node.protocol == Protocol::Hysteria2 && !capabilities.hysteria2 {
         return Err(Compatibility::unsupported(format!(
             "{core} does not implement Hysteria2"

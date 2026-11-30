@@ -1,8 +1,10 @@
 //! Node-management use cases.
 
-use std::path::Path;
+use std::{io::Read, path::Path};
 
-use anyhow::Context;
+use anyhow::{Context, bail};
+
+const MAX_IMPORT_FILE_BYTES: usize = 8 * 1024 * 1024;
 
 use crate::{
     database::{AddNodeOutcome, NodeDatabase, NodeRecord},
@@ -38,15 +40,22 @@ pub fn add_url(database_path: &Path, input: &str) -> anyhow::Result<AddNodeOutco
 
 /// Import URL lists or supported structured JSON profiles without modifying the source file.
 pub fn import_file(database_path: &Path, source_path: &Path) -> anyhow::Result<ImportSummary> {
-    let content = std::fs::read_to_string(source_path)
+    let file = std::fs::File::open(source_path)
         .with_context(|| format!("could not read import file {}", source_path.display()))?;
+    let mut content = String::new();
+    file.take(MAX_IMPORT_FILE_BYTES as u64 + 1)
+        .read_to_string(&mut content)
+        .with_context(|| format!("could not read import file {}", source_path.display()))?;
+    if content.len() > MAX_IMPORT_FILE_BYTES {
+        bail!("import file exceeds the 8 MiB size limit");
+    }
     let content = decode_subscription_text(&content);
     let content = content.strip_prefix('\u{feff}').unwrap_or(&content);
     let database = NodeDatabase::open(database_path)?;
     let mut summary = ImportSummary::default();
 
-    if content.trim_start().starts_with('{') {
-        match crate::parser::structured::parse_profile_detailed(&content) {
+    if content.trim_start().starts_with('{') || content.trim_start().starts_with('[') {
+        match crate::parser::structured::parse_profile_detailed(content) {
             Ok(profile) => {
                 for skipped in profile.skipped {
                     summary.invalid += 1;
@@ -77,19 +86,25 @@ pub fn import_file(database_path: &Path, source_path: &Path) -> anyhow::Result<I
                     });
                 }
             }
-            Err(_) => {
+            Err(error) => {
                 summary.invalid = 1;
+                let reason = match error {
+                    crate::parser::structured::ProfileError::ResourceLimitExceeded => {
+                        "structured profile exceeds importer resource limits"
+                    }
+                    _ => "structured profile could not be parsed",
+                };
                 summary.failures.push(ImportFailure {
                     line_number: 1,
-                    reason: "structured profile could not be parsed".into(),
+                    reason: reason.into(),
                 });
             }
         }
         return Ok(summary);
     }
 
-    if looks_like_mihomo_yaml(&content) {
-        match crate::parser::mihomo::parse_profile_detailed(&content) {
+    if looks_like_mihomo_yaml(content) {
+        match crate::parser::mihomo::parse_profile_detailed(content) {
             Ok(profile) => {
                 for skipped in profile.skipped {
                     summary.invalid += 1;
@@ -120,11 +135,17 @@ pub fn import_file(database_path: &Path, source_path: &Path) -> anyhow::Result<I
                     });
                 }
             }
-            Err(_) => {
+            Err(error) => {
                 summary.invalid = 1;
+                let reason = match error {
+                    crate::parser::mihomo::ProfileError::ResourceLimitExceeded => {
+                        "Mihomo YAML profile exceeds importer resource limits"
+                    }
+                    _ => "Mihomo YAML profile could not be parsed",
+                };
                 summary.failures.push(ImportFailure {
                     line_number: 1,
-                    reason: "Mihomo YAML profile could not be parsed".into(),
+                    reason: reason.into(),
                 });
             }
         }
@@ -168,7 +189,7 @@ pub fn import_file(database_path: &Path, source_path: &Path) -> anyhow::Result<I
 /// Only use the decoded value when it is valid UTF-8 and clearly looks like a
 /// supported URL list or JSON profile; otherwise retain the original content.
 fn decode_subscription_text(input: &str) -> String {
-    use base64::Engine as _;
+    use base64::{Engine as _, engine::general_purpose};
     let trimmed = input.trim();
     if trimmed.is_empty()
         || trimmed.contains("://")
@@ -181,7 +202,14 @@ fn decode_subscription_text(input: &str) -> String {
         .chars()
         .filter(|c| !c.is_whitespace())
         .collect::<String>();
-    let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(&compact) else {
+    let Some(bytes) = [
+        &general_purpose::STANDARD,
+        &general_purpose::STANDARD_NO_PAD,
+        &general_purpose::URL_SAFE,
+        &general_purpose::URL_SAFE_NO_PAD,
+    ]
+    .into_iter()
+    .find_map(|engine| engine.decode(&compact).ok()) else {
         return input.to_owned();
     };
     let Ok(decoded) = String::from_utf8(bytes) else {
@@ -189,6 +217,7 @@ fn decode_subscription_text(input: &str) -> String {
     };
     let text = decoded.trim();
     if text.starts_with('{')
+        || text.starts_with('[')
         || looks_like_mihomo_yaml(text)
         || text.lines().any(|line| line.trim().contains("://"))
     {
@@ -371,6 +400,34 @@ mod tests {
     }
 
     #[test]
+    fn rejects_import_files_over_the_size_limit() {
+        let directory = tempdir().unwrap();
+        let source = directory.path().join("oversized.txt");
+        let database = directory.path().join("proxyctl.redb");
+        fs::write(&source, vec![b'x'; MAX_IMPORT_FILE_BYTES + 1]).unwrap();
+        let error = import_file(&database, &source).unwrap_err();
+        assert!(error.to_string().contains("8 MiB size limit"));
+    }
+
+    #[test]
+    fn reports_structured_json_resource_limit_without_raw_source() {
+        let directory = tempdir().unwrap();
+        let source = directory.path().join("too-many.json");
+        let database = directory.path().join("proxyctl.redb");
+        let json = format!(
+            "{{\"outbounds\":[{}]}}",
+            vec!["{}"; crate::parser::structured::MAX_OUTBOUND_ENTRIES + 1].join(",")
+        );
+        fs::write(&source, json).unwrap();
+        let summary = import_file(&database, &source).unwrap();
+        assert_eq!(summary.invalid, 1);
+        assert_eq!(
+            summary.failures[0].reason,
+            "structured profile exceeds importer resource limits"
+        );
+    }
+
+    #[test]
     fn decodes_base64_share_list_conservatively() {
         use base64::Engine as _;
         let encoded = base64::engine::general_purpose::STANDARD
@@ -390,8 +447,10 @@ mod tests {
     fn decodes_base64_mihomo_yaml_conservatively() {
         use base64::Engine as _;
         let yaml = "proxies:\n  - type: vless\n    server: edge.invalid\n    port: 443\n    uuid: synthetic\n";
-        let encoded = base64::engine::general_purpose::STANDARD.encode(yaml);
-        assert_eq!(decode_subscription_text(&encoded), yaml);
+        let standard = base64::engine::general_purpose::STANDARD.encode(yaml);
+        let url_safe = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(yaml);
+        assert_eq!(decode_subscription_text(&standard), yaml);
+        assert_eq!(decode_subscription_text(&url_safe), yaml);
         assert_eq!(decode_subscription_text("ordinary text"), "ordinary text");
     }
 

@@ -18,13 +18,36 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
 
     let username = decode_component(url.username())?;
     let password = url.password().map(decode_component).transpose()?;
-    let entries = url
+    let mut entries = url
         .query_pairs()
         .map(|(key, value)| OptionEntry {
             key: key.into_owned(),
             value: serde_json::Value::String(value.into_owned()),
         })
         .collect::<Vec<_>>();
+    if protocol == Protocol::WireGuard {
+        for entry in &mut entries {
+            entry.key = match entry.key.as_str() {
+                "publickey" => "public_key".into(),
+                "privatekey" => "private_key".into(),
+                "address" | "localAddress" => "local_address".into(),
+                "presharedkey" => "pre_shared_key".into(),
+                "keepalive" => "persistent_keepalive_interval".into(),
+                other => other.to_owned(),
+            };
+        }
+    }
+    if protocol == Protocol::Hysteria {
+        for entry in &mut entries {
+            entry.key = match entry.key.as_str() {
+                "peer" => "sni".into(),
+                "upmbps" => "up_mbps".into(),
+                "downmbps" => "down_mbps".into(),
+                "obfsParam" => "obfs_param".into(),
+                other => other.to_owned(),
+            };
+        }
+    }
     let mut options = BTreeMap::new();
     for entry in &entries {
         if let Some(value) = entry.value.as_str() {
@@ -45,8 +68,51 @@ pub fn parse(input: &str, protocol: Protocol) -> Result<ProxyNode, ParseError> {
         Protocol::Trojan | Protocol::Hysteria2 => {
             (None, non_empty_secret(password.unwrap_or(username)))
         }
-        Protocol::Shadowsocks => return Err(ParseError::UnsupportedScheme),
+        Protocol::Hysteria => {
+            let auth = entries
+                .iter()
+                .rev()
+                .find(|entry| entry.key == "auth" || entry.key == "auth_str")
+                .and_then(|entry| entry.value.as_str())
+                .map(str::to_owned);
+            (None, auth.map(SecretString::new))
+        }
+        Protocol::Tuic | Protocol::Juicity => {
+            (non_empty_secret(username), password.map(SecretString::new))
+        }
+        Protocol::AnyTls => (None, non_empty_secret(username)),
+        Protocol::Socks | Protocol::Http | Protocol::Naive => {
+            (non_empty_secret(username), password.map(SecretString::new))
+        }
+        Protocol::WireGuard => {
+            let public_key = entries
+                .iter()
+                .rev()
+                .find(|entry| entry.key == "public_key")
+                .and_then(|entry| entry.value.as_str())
+                .map(str::to_owned);
+            let private_key = non_empty_secret(username)
+                .or_else(|| password.map(SecretString::new))
+                .or_else(|| {
+                    entries
+                        .iter()
+                        .rev()
+                        .find(|entry| entry.key == "private_key")
+                        .and_then(|entry| entry.value.as_str())
+                        .map(SecretString::new)
+                });
+            (public_key.map(SecretString::new), private_key)
+        }
+        Protocol::Shadowsocks | Protocol::ShadowsocksR | Protocol::Snell | Protocol::Ssh => {
+            return Err(ParseError::UnsupportedScheme);
+        }
     };
+
+    if protocol == Protocol::WireGuard {
+        entries.retain(|entry| entry.key != "public_key" && entry.key != "private_key");
+        options.remove("public_key");
+        options.remove("private_key");
+    }
 
     Ok(ProxyNode::new(
         protocol,

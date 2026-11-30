@@ -230,7 +230,16 @@ pub(crate) fn reality_options(node: &ProxyNode) -> Result<Option<Value>, String>
 }
 
 pub(crate) fn tls_options(node: &ProxyNode) -> Result<Option<Value>, String> {
-    let default_tls = matches!(node.protocol, Protocol::Trojan | Protocol::Hysteria2);
+    let default_tls = matches!(
+        node.protocol,
+        Protocol::Trojan
+            | Protocol::Hysteria2
+            | Protocol::Hysteria
+            | Protocol::Tuic
+            | Protocol::AnyTls
+            | Protocol::Naive
+            | Protocol::Juicity
+    );
     let verify_peer_cert_by_name = option_string(node, "vcn");
     let certificate_pin = option_string(node, "pcs").or_else(|| option_string(node, "pinSHA256"));
     if option_string(node, "pcs").is_some()
@@ -253,8 +262,17 @@ pub(crate) fn tls_options(node: &ProxyNode) -> Result<Option<Value>, String> {
     });
     match security.as_str() {
         "none" | "" | "false" | "0" => {
-            if matches!(node.protocol, Protocol::Trojan | Protocol::Hysteria2) {
-                return Err("Trojan and Hysteria2 require TLS".into());
+            if matches!(
+                node.protocol,
+                Protocol::Trojan
+                    | Protocol::Hysteria2
+                    | Protocol::Hysteria
+                    | Protocol::Tuic
+                    | Protocol::AnyTls
+            ) {
+                return Err(
+                    "Trojan, Hysteria, Hysteria2, TUIC, AnyTLS, NaiveProxy, and Juicity require TLS".into(),
+                );
             }
             if option_string(node, "flow").is_some() {
                 return Err("VLESS flow requires TLS".into());
@@ -267,6 +285,11 @@ pub(crate) fn tls_options(node: &ProxyNode) -> Result<Option<Value>, String> {
             }
             if option_string(node, "fp").is_some() {
                 return Err("TLS fingerprint was supplied while TLS is disabled".into());
+            }
+            if node.protocol != Protocol::Vmess && insecure_option(node)? {
+                return Err(
+                    "certificate verification override was supplied while TLS is disabled".into(),
+                );
             }
             if certificate_pin.is_some() {
                 return Err("certificate pin was supplied while TLS is disabled".into());

@@ -10,7 +10,18 @@ pub enum Protocol {
     Vmess,
     Trojan,
     Shadowsocks,
+    ShadowsocksR,
     Hysteria2,
+    Hysteria,
+    Tuic,
+    AnyTls,
+    Socks,
+    Http,
+    Naive,
+    WireGuard,
+    Juicity,
+    Snell,
+    Ssh,
 }
 
 impl Protocol {
@@ -21,7 +32,18 @@ impl Protocol {
             "vmess" => Some(Self::Vmess),
             "trojan" => Some(Self::Trojan),
             "ss" | "shadowsocks" => Some(Self::Shadowsocks),
+            "ssr" | "shadowsocksr" => Some(Self::ShadowsocksR),
             "hysteria2" | "hy2" => Some(Self::Hysteria2),
+            "hysteria" => Some(Self::Hysteria),
+            "tuic" => Some(Self::Tuic),
+            "anytls" => Some(Self::AnyTls),
+            "socks" | "socks5" => Some(Self::Socks),
+            "http" | "https" => Some(Self::Http),
+            "naive+https" | "naive" => Some(Self::Naive),
+            "wireguard" | "wg" => Some(Self::WireGuard),
+            "juicity" => Some(Self::Juicity),
+            "snell" => Some(Self::Snell),
+            "ssh" => Some(Self::Ssh),
             _ => None,
         }
     }
@@ -32,7 +54,18 @@ impl Protocol {
             Self::Vmess => "vmess",
             Self::Trojan => "trojan",
             Self::Shadowsocks => "shadowsocks",
+            Self::ShadowsocksR => "shadowsocksr",
             Self::Hysteria2 => "hysteria2",
+            Self::Hysteria => "hysteria",
+            Self::Tuic => "tuic",
+            Self::AnyTls => "anytls",
+            Self::Socks => "socks",
+            Self::Http => "http",
+            Self::Naive => "naive",
+            Self::WireGuard => "wireguard",
+            Self::Juicity => "juicity",
+            Self::Snell => "snell",
+            Self::Ssh => "ssh",
         }
     }
 }

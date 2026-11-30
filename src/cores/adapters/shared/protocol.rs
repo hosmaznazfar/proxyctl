@@ -1,4 +1,5 @@
 use crate::domain::{Protocol, ProxyNode, TransportKind};
+use base64::{Engine as _, engine::general_purpose};
 
 use super::{
     alpn_protocols, normalize_transport, option_string, reject_unknown_options,
@@ -37,12 +38,32 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
     if node.server.is_empty() || node.port == 0 {
         return Err("server and port must be valid".into());
     }
-    if matches!(node.protocol, Protocol::Vless | Protocol::Vmess) && node.identity.is_none() {
+    if matches!(
+        node.protocol,
+        Protocol::Vless
+            | Protocol::Vmess
+            | Protocol::Tuic
+            | Protocol::ShadowsocksR
+            | Protocol::Naive
+            | Protocol::WireGuard
+            | Protocol::Juicity
+            | Protocol::Ssh
+    ) && node.identity.is_none()
+    {
         return Err("protocol identity is missing".into());
     }
     if matches!(
         node.protocol,
-        Protocol::Trojan | Protocol::Shadowsocks | Protocol::Hysteria2
+        Protocol::Trojan
+            | Protocol::Shadowsocks
+            | Protocol::ShadowsocksR
+            | Protocol::Hysteria2
+            | Protocol::Tuic
+            | Protocol::AnyTls
+            | Protocol::Naive
+            | Protocol::WireGuard
+            | Protocol::Juicity
+            | Protocol::Snell
     ) && node.secret.is_none()
     {
         return Err("protocol secret is missing".into());
@@ -150,6 +171,32 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         "spx",
         "mldsa65Verify",
     ];
+    const SHADOWSOCKSR_OPTIONS: &[&str] = &[
+        "protocol",
+        "obfs",
+        "protocol-param",
+        "obfs-param",
+        "udp",
+        "uot",
+    ];
+    const HYSTERIA_OPTIONS: &[&str] = &[
+        "auth",
+        "auth_str",
+        "obfs",
+        "up_mbps",
+        "down_mbps",
+        "recv_window_conn",
+        "recv_window",
+        "disable_mtu_discovery",
+        "protocol",
+        "sni",
+        "security",
+        "tls",
+        "insecure",
+        "allowInsecure",
+        "alpn",
+        "fp",
+    ];
     const HYSTERIA2_OPTIONS: &[&str] = &[
         "security",
         "tls",
@@ -167,14 +214,94 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         "obfs-max-packet-size",
     ];
 
+    const TUIC_OPTIONS: &[&str] = &[
+        "sni",
+        "security",
+        "tls",
+        "alpn",
+        "insecure",
+        "allowInsecure",
+        "pinSHA256",
+        "pcs",
+        "congestion_control",
+        "udp_relay_mode",
+        "zero_rtt_handshake",
+        "heartbeat",
+        "disable_sni",
+        "reduce_rtt",
+    ];
+    const ANYTLS_OPTIONS: &[&str] = &[
+        "sni",
+        "security",
+        "tls",
+        "alpn",
+        "insecure",
+        "allowInsecure",
+        "fp",
+        "idle_session_check_interval",
+        "idle_session_timeout",
+        "min_idle_session",
+    ];
+
     let supported = match node.protocol {
         Protocol::Vless => VLESS_OPTIONS,
         Protocol::Vmess => VMESS_OPTIONS,
         Protocol::Trojan => TROJAN_OPTIONS,
         Protocol::Hysteria2 => HYSTERIA2_OPTIONS,
+        Protocol::Hysteria => HYSTERIA_OPTIONS,
+        Protocol::Tuic => TUIC_OPTIONS,
+        Protocol::AnyTls => ANYTLS_OPTIONS,
         Protocol::Shadowsocks => &["plugin"],
+        Protocol::ShadowsocksR => SHADOWSOCKSR_OPTIONS,
+        Protocol::Socks | Protocol::Http => &[],
+        Protocol::Naive => &[
+            "sni",
+            "security",
+            "tls",
+            "alpn",
+            "insecure",
+            "allowInsecure",
+            "fp",
+        ],
+        Protocol::WireGuard => &[
+            "local_address",
+            "pre_shared_key",
+            "mtu",
+            "reserved",
+            "persistent_keepalive_interval",
+            "workers",
+            "udp",
+        ],
+        Protocol::Ssh => &[
+            "private-key",
+            "private-key-passphrase",
+            "host-key",
+            "host-key-algorithms",
+        ],
+        Protocol::Snell => &[
+            "version",
+            "userkey",
+            "reuse",
+            "network",
+            "obfs_mode",
+            "obfs_host",
+            "snell_mode",
+        ],
+        Protocol::Juicity => &[
+            "sni",
+            "security",
+            "tls",
+            "alpn",
+            "insecure",
+            "allowInsecure",
+            "fp",
+            "congestion_control",
+        ],
     };
     reject_unknown_options(node, supported)?;
+    if matches!(node.protocol, Protocol::Socks | Protocol::Http) {
+        return Ok(());
+    }
     validate_string_options(node)?;
     if !node.option_entries.is_empty() {
         let mut seen = std::collections::BTreeSet::new();
@@ -246,6 +373,188 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         );
     }
 
+    if node.protocol == Protocol::WireGuard {
+        let valid_key = |value: &str| {
+            [
+                &general_purpose::STANDARD,
+                &general_purpose::STANDARD_NO_PAD,
+                &general_purpose::URL_SAFE,
+                &general_purpose::URL_SAFE_NO_PAD,
+            ]
+            .into_iter()
+            .any(|engine| engine.decode(value).is_ok_and(|bytes| bytes.len() == 32))
+        };
+        if !node
+            .identity
+            .as_ref()
+            .is_some_and(|key| valid_key(key.expose()))
+            || !node
+                .secret
+                .as_ref()
+                .is_some_and(|key| valid_key(key.expose()))
+        {
+            return Err("WireGuard public/private keys must be valid 32-byte Base64 keys".into());
+        }
+        if let Some(key) = option_string(node, "pre_shared_key")
+            && !valid_key(key)
+        {
+            return Err("WireGuard pre-shared key must be a valid 32-byte Base64 key".into());
+        }
+        let addresses =
+            option_string(node, "local_address").ok_or("WireGuard local_address is required")?;
+        for address in addresses.split(',') {
+            let (ip, prefix) = address
+                .trim()
+                .split_once('/')
+                .ok_or("WireGuard local_address must use CIDR notation")?;
+            let parsed = ip
+                .parse::<std::net::IpAddr>()
+                .map_err(|_| "WireGuard local_address contains an invalid IP address")?;
+            let prefix = prefix
+                .parse::<u8>()
+                .map_err(|_| "WireGuard local_address contains an invalid prefix")?;
+            if prefix > if parsed.is_ipv4() { 32 } else { 128 } {
+                return Err("WireGuard local_address prefix is out of range".into());
+            }
+        }
+        if let Some(reserved) = option_string(node, "reserved") {
+            let values = reserved
+                .split(',')
+                .map(str::trim)
+                .map(str::parse::<u8>)
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|_| "WireGuard reserved must contain three byte values")?;
+            if values.len() != 3 {
+                return Err("WireGuard reserved must contain exactly three byte values".into());
+            }
+        }
+        if let Some(mtu) = option_string(node, "mtu")
+            && mtu
+                .parse::<u16>()
+                .map_or(true, |value| !(576..=9000).contains(&value))
+        {
+            return Err("WireGuard mtu must be between 576 and 9000".into());
+        }
+        for key in ["persistent_keepalive_interval", "workers"] {
+            if option_string(node, key).is_some_and(|value| value.parse::<u16>().is_err()) {
+                return Err(format!("WireGuard {key} must be an unsigned integer"));
+            }
+        }
+        if option_string(node, "udp").is_some_and(|value| !["true", "false"].contains(&value)) {
+            return Err("WireGuard udp must be true or false".into());
+        }
+    }
+
+    if node.protocol == Protocol::Snell {
+        let version = option_string(node, "version").unwrap_or("4");
+        if !matches!(version, "1" | "2" | "3" | "4" | "5" | "6") {
+            return Err("Snell version must be between 1 and 6".into());
+        }
+        if version == "6"
+            && !(12..=255).contains(&node.secret.as_ref().map(|v| v.expose().len()).unwrap_or(0))
+        {
+            return Err("Snell v6 PSK must contain 12 to 255 bytes".into());
+        }
+        if let Some(value) = option_string(node, "reuse")
+            && !matches!(value, "true" | "false")
+        {
+            return Err("Snell reuse must be true or false".into());
+        }
+        if let Some(value) = option_string(node, "network")
+            && !matches!(value, "tcp" | "udp" | "tcp,udp" | "udp,tcp")
+        {
+            return Err("Snell network must be tcp, udp, or both".into());
+        }
+        if let Some(value) = option_string(node, "obfs_mode")
+            && !matches!(value, "none" | "http")
+        {
+            return Err("Snell obfs_mode must be none or http".into());
+        }
+        if let Some(value) = option_string(node, "snell_mode")
+            && !matches!(value, "default" | "unshaped" | "unsafe-raw")
+        {
+            return Err("Snell v6 mode is invalid".into());
+        }
+        if version == "6" && option_string(node, "obfs_mode").is_some() {
+            return Err("Snell v6 does not support HTTP obfuscation".into());
+        }
+        if version != "6" && option_string(node, "snell_mode").is_some() {
+            return Err("Snell mode is only valid for v6".into());
+        }
+    }
+    if node.protocol == Protocol::Ssh {
+        let password = node
+            .secret
+            .as_ref()
+            .is_some_and(|value| !value.expose().is_empty());
+        let private_key = option_string(node, "private-key").is_some_and(|value| !value.is_empty());
+        if !password && !private_key {
+            return Err("SSH requires a password or private-key path".into());
+        }
+    }
+    if node.protocol == Protocol::ShadowsocksR {
+        for key in ["udp", "uot"] {
+            if option_string(node, key)
+                .is_some_and(|value| !["true", "false", "1", "0"].contains(&value))
+            {
+                return Err(format!("ShadowsocksR {key} must be a boolean"));
+            }
+        }
+    }
+    if node.protocol == Protocol::Hysteria {
+        for key in ["up_mbps", "down_mbps", "recv_window_conn", "recv_window"] {
+            if option_string(node, key).is_some_and(|value| value.parse::<u64>().is_err()) {
+                return Err(format!("Hysteria {key} must be an unsigned integer"));
+            }
+        }
+        if option_string(node, "disable_mtu_discovery")
+            .is_some_and(|v| !["true", "false"].contains(&v))
+        {
+            return Err("Hysteria disable_mtu_discovery must be true or false".into());
+        }
+        if option_string(node, "protocol")
+            .is_some_and(|v| !["udp", "wechat-video", "faketcp"].contains(&v))
+        {
+            return Err("Hysteria protocol must be udp, wechat-video, or faketcp".into());
+        }
+    }
+
+    if node.protocol == Protocol::AnyTls {
+        for key in ["idle_session_check_interval", "idle_session_timeout"] {
+            if option_string(node, key).is_some_and(|value| {
+                let number = value.strip_suffix('s').unwrap_or(value);
+                number.parse::<u64>().is_err()
+            }) {
+                return Err(format!("AnyTLS {key} must be an unsigned integer duration"));
+            }
+        }
+        let key = "min_idle_session";
+        if option_string(node, key).is_some_and(|value| value.parse::<u32>().is_err()) {
+            return Err(format!("AnyTLS {key} must be an unsigned integer"));
+        }
+    }
+
+    if node.protocol == Protocol::Tuic {
+        if option_string(node, "congestion_control")
+            .is_some_and(|v| !["cubic", "new_reno", "bbr"].contains(&v))
+        {
+            return Err("TUIC congestion_control must be cubic, new_reno, or bbr".into());
+        }
+        if option_string(node, "udp_relay_mode").is_some_and(|v| !["native", "quic"].contains(&v)) {
+            return Err("TUIC udp_relay_mode must be native or quic".into());
+        }
+        for key in ["zero_rtt_handshake", "disable_sni", "reduce_rtt"] {
+            if option_string(node, key).is_some_and(|v| !["true", "false"].contains(&v)) {
+                return Err(format!("TUIC {key} must be true or false"));
+            }
+        }
+        if option_string(node, "heartbeat")
+            .is_some_and(|v| v.strip_suffix("s").unwrap_or(v).parse::<u64>().is_err())
+        {
+            return Err("TUIC heartbeat must be an unsigned integer duration".into());
+        }
+    }
+
     if node.protocol == Protocol::Hysteria2 {
         let obfs = option_string(node, "obfs");
         let obfs_password =
@@ -290,7 +599,9 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         {
             return Err("Hysteria2 Gecko packet-size range is invalid".into());
         }
-    } else if option_string(node, "obfs").is_some()
+    } else if (node.protocol != Protocol::Hysteria
+        && node.protocol != Protocol::ShadowsocksR
+        && option_string(node, "obfs").is_some())
         || option_string(node, "obfs-password").is_some()
         || option_string(node, "obfs_password").is_some()
     {

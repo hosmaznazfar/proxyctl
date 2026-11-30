@@ -26,20 +26,26 @@ pub fn analyze(node: &ProxyNode) -> Vec<ImportWarning> {
                 value.to_ascii_lowercase().as_str(),
                 "tls" | "true" | "1" | "reality"
             ),
+            serde_json::Value::Object(value) => value
+                .get("enabled")
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(true),
             _ => false,
         })
-    });
-    let insecure = ["insecure", "allowInsecure"].iter().any(|key| {
-        node.option(key).is_some_and(|value| match value {
-            serde_json::Value::Bool(value) => *value,
-            serde_json::Value::Number(value) => value.as_i64() == Some(1),
-            serde_json::Value::String(value) => matches!(
-                value.to_ascii_lowercase().as_str(),
-                "1" | "true" | "yes" | "on"
-            ),
-            _ => false,
-        })
-    });
+    }) || node.option("reality-opts").is_some();
+    let insecure = ["insecure", "allowInsecure", "skip-cert-verify"]
+        .iter()
+        .any(|key| {
+            node.option(key).is_some_and(|value| match value {
+                serde_json::Value::Bool(value) => *value,
+                serde_json::Value::Number(value) => value.as_i64() == Some(1),
+                serde_json::Value::String(value) => matches!(
+                    value.to_ascii_lowercase().as_str(),
+                    "1" | "true" | "yes" | "on"
+                ),
+                _ => false,
+            })
+        });
 
     if tls_enabled && insecure {
         warnings.push(ImportWarning {
@@ -100,6 +106,28 @@ mod tests {
                 .contains("certificate verification is disabled")
         }));
         assert!(!format!("{warnings:?}").contains("super-secret"));
+    }
+
+    #[test]
+    fn recognizes_mihomo_tls_object_and_skip_cert_verify_warning() {
+        let node = crate::parser::mihomo::parse_profile(
+            "proxies:
+ - type: vless
+   server: edge.invalid
+   port: 443
+   uuid: synthetic
+   tls: {enabled: true}
+   skip-cert-verify: true
+",
+        )
+        .unwrap()
+        .remove(0);
+        let warnings = analyze(&node);
+        assert!(warnings.iter().any(|warning| {
+            warning
+                .message
+                .contains("certificate verification is disabled")
+        }));
     }
 
     #[test]

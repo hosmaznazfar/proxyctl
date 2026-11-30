@@ -42,9 +42,19 @@ pub fn parse_proxy_url(input: &str) -> Result<ProxyNode, ParseError> {
     match protocol {
         Protocol::Vmess => schemes::vmess::parse(input),
         Protocol::Shadowsocks => schemes::shadowsocks::parse(input),
-        Protocol::Vless | Protocol::Trojan | Protocol::Hysteria2 => {
-            schemes::uri::parse(input, protocol)
-        }
+        Protocol::ShadowsocksR => schemes::shadowsocksr::parse(input),
+        Protocol::Vless
+        | Protocol::Trojan
+        | Protocol::Hysteria2
+        | Protocol::Hysteria
+        | Protocol::Tuic
+        | Protocol::AnyTls
+        | Protocol::Socks
+        | Protocol::Http
+        | Protocol::Naive
+        | Protocol::WireGuard
+        | Protocol::Juicity => schemes::uri::parse(input, protocol),
+        Protocol::Snell | Protocol::Ssh => Err(ParseError::UnsupportedScheme),
     }
 }
 
