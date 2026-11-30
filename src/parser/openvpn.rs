@@ -5,9 +5,9 @@ use serde_json::Value;
 const MAX_PROFILE_BYTES: usize = 2 * 1024 * 1024;
 const MAX_REMOTES: usize = 128;
 
-/// Parse a certificate-authenticated OpenVPN client profile into one node per remote endpoint.
-/// External `auth-user-pass` files and unsupported authentication modes are rejected rather than
-/// silently importing a node that cannot authenticate.
+/// Parse an OpenVPN client profile into one node per remote endpoint.
+/// Inline CA/certificate/key and inline username/password blocks are supported. External
+/// credential/certificate files and unsupported directives are rejected rather than guessed.
 pub fn parse_profile(input: &str) -> Result<Vec<ProxyNode>, &'static str> {
     if input.len() > MAX_PROFILE_BYTES {
         return Err("OpenVPN profile exceeds the 2 MiB limit");
@@ -39,7 +39,12 @@ pub fn parse_profile(input: &str) -> Result<Vec<ProxyNode>, &'static str> {
             let block = trimmed[1..trimmed.len() - 1].to_ascii_lowercase();
             if !matches!(
                 block.as_str(),
-                "ca" | "cert" | "key" | "tls-auth" | "tls-crypt" | "tls-crypt-v2"
+                "ca" | "cert"
+                    | "key"
+                    | "tls-auth"
+                    | "tls-crypt"
+                    | "tls-crypt-v2"
+                    | "auth-user-pass"
             ) {
                 return Err("OpenVPN profile contains an unsupported inline block");
             }
@@ -92,7 +97,7 @@ pub fn parse_profile(input: &str) -> Result<Vec<ProxyNode>, &'static str> {
             }
             "auth-user-pass" => {
                 return Err(
-                    "OpenVPN auth-user-pass requires an external credential file; import a certificate-authenticated profile or use Mihomo YAML with explicit credentials",
+                    "OpenVPN external auth-user-pass files are not imported; use an inline <auth-user-pass> block or Mihomo YAML with explicit credentials",
                 );
             }
             // Common operational directives that do not alter the imported proxy endpoint.
@@ -126,9 +131,27 @@ pub fn parse_profile(input: &str) -> Result<Vec<ProxyNode>, &'static str> {
         .ok_or("OpenVPN profile requires an inline CA certificate")?;
     let cert = blocks.get("cert").filter(|value| !value.trim().is_empty());
     let key = blocks.get("key").filter(|value| !value.trim().is_empty());
-    if cert.is_some() != key.is_some() || cert.is_none() {
+    if cert.is_some() != key.is_some() {
+        return Err("OpenVPN profile requires both inline client certificate and private key");
+    }
+    let auth_user_pass = blocks.get("auth-user-pass").and_then(|value| {
+        let mut lines = value.lines().map(str::trim).filter(|line| !line.is_empty());
+        let username = lines.next().unwrap_or_default();
+        let password = lines.next().unwrap_or_default();
+        if username.is_empty() || password.is_empty() || lines.next().is_some() {
+            None
+        } else {
+            Some((username.to_owned(), password.to_owned()))
+        }
+    });
+    if cert.is_none() && auth_user_pass.is_none() {
         return Err(
-            "OpenVPN profile requires matching inline client certificate and private key; external auth-user-pass is not supported",
+            "OpenVPN profile requires inline client certificate/key or a two-line inline auth-user-pass block",
+        );
+    }
+    if cert.is_some() && auth_user_pass.is_some() {
+        return Err(
+            "OpenVPN profile must choose certificate authentication or auth-user-pass credentials",
         );
     }
     let proto = directives.get("proto").map(String::as_str).unwrap_or("udp");
@@ -213,14 +236,23 @@ pub fn parse_profile(input: &str) -> Result<Vec<ProxyNode>, &'static str> {
             });
         }
         let name = Some(format!("OpenVPN {host}"));
+        let (identity, secret) = auth_user_pass.as_ref().map_or(
+            (None, SecretString::new("")),
+            |(username, password)| {
+                (
+                    Some(SecretString::new(username)),
+                    SecretString::new(password),
+                )
+            },
+        );
         nodes.push(
             ProxyNode::new(
                 Protocol::OpenVpn,
                 host,
                 remote_port.unwrap_or(1194),
                 name,
-                None,
-                None,
+                identity,
+                Some(secret),
                 Default::default(),
                 SecretString::new(""),
             )
@@ -291,6 +323,31 @@ cipher AES-256-GCM
                 .unwrap()
                 .contains("synthetic-key")
         );
+    }
+
+    #[test]
+    fn imports_inline_auth_user_pass_credentials_without_certificate_pair() {
+        let input = r#"client
+remote vpn-auth.example 443 tcp-client
+<ca>
+-----BEGIN CERTIFICATE-----
+synthetic-ca
+-----END CERTIFICATE-----
+</ca>
+<auth-user-pass>
+fixture-user
+fixture-password
+</auth-user-pass>
+"#;
+        let nodes = parse_profile(input).unwrap();
+        assert_eq!(nodes.len(), 1);
+        assert_eq!(nodes[0].identity.as_ref().unwrap().expose(), "fixture-user");
+        assert_eq!(
+            nodes[0].secret.as_ref().unwrap().expose(),
+            "fixture-password"
+        );
+        assert!(nodes[0].option("cert").is_none());
+        assert!(nodes[0].option("key").is_none());
     }
 
     #[test]

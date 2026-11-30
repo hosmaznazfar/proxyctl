@@ -1185,6 +1185,35 @@ synthetic-key
 }
 
 #[test]
+fn openvpn_client_file_imports_inline_auth_user_pass() {
+    let profile = r#"client
+remote vpn-auth.fixture.invalid 443 tcp-client
+<ca>
+-----BEGIN CERTIFICATE-----
+synthetic-ca
+-----END CERTIFICATE-----
+</ca>
+<auth-user-pass>
+fixture-user
+fixture-password
+</auth-user-pass>
+"#;
+    let (_dir, source, database) = import_fixture(profile, "client-auth.ovpn");
+    let summary = import_file(&database, &source).unwrap();
+    assert_eq!(summary.added, 1);
+    let nodes = list_nodes(&database, false).unwrap();
+    assert_eq!(nodes.len(), 1);
+    assert_eq!(
+        nodes[0].node.identity.as_ref().unwrap().expose(),
+        "fixture-user"
+    );
+    assert_eq!(
+        nodes[0].node.secret.as_ref().unwrap().expose(),
+        "fixture-password"
+    );
+}
+
+#[test]
 fn mihomo_openvpn_import_preserves_authentication_and_inline_material() {
     let yaml = r#"proxies:
   - name: openvpn-password

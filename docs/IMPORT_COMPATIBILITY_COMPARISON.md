@@ -33,7 +33,7 @@ Subscription Base64 decoding accepts standard and URL-safe alphabets, with and w
 | Mihomo / Clash YAML with proxies[] or name-to-proxy map | Yes; extracts the currently normalized protocol set and a bounded option mapping | Yes; broad Clash proxy type mapping | Yes; stores the YAML as a Mihomo profile | Yes; both clients accept native YAML profiles; Clash Party also has a node-only YAML import path |
 | Full Mihomo profile (groups/rules/DNS/providers) | No; extracts proxy nodes only | Imports proxy entries, not the entire profile policy as standalone nodes | Retains the Clash YAML as a Mihomo profile | Yes; both clients retain and run native Mihomo profiles |
 | WireGuard config file | No | Yes | Share-link support; file import depends on the relevant profile workflow | WireGuard URI parser; native YAML profile also supports core proxy definitions |
-| OpenVPN files | Yes; Mihomo YAML and bounded inline-certificate `.ovpn` client profiles; Mihomo only | Yes | Not covered by the inspected share-link formatter | No equivalent generic file importer in the inspected URI parser |
+| OpenVPN files | Yes; Mihomo YAML and bounded bounded inline-credential `.ovpn` client profiles; Mihomo only | Yes | Not covered by the inspected share-link formatter | No equivalent generic file importer in the inspected URI parser |
 | OpenConnect files | No | Yes | Not covered by the inspected share-link formatter | No equivalent generic file importer in the inspected URI parser |
 | Client-specific deep links / container bundles | No | Yes (json://, throne://add/, vpn://) | Client-specific subscription/profile mechanisms | No matching Throne-style container bundle in the inspected parser |
 
@@ -60,7 +60,7 @@ Proxyctl's domain enum currently models twenty-two protocols:
 - Sudoku (Mihomo YAML; nested HTTP-mask options)
 - OpenVPN (Mihomo YAML and bounded inline-certificate `.ovpn` client files)
 
-The fourteen share-link protocol parsers remain distinct from the eight additional native-only node types. Native-only does not mean cross-core support: each entry has an explicit per-core capability matrix and unsupported adapters reject it. OpenVPN `.ovpn` import requires `client`, one or more `remote` directives, inline CA/client certificate/private key material, and only the explicitly supported directives; external credential files and unsupported directives fail closed. OpenConnect is not currently modeled.
+The fourteen share-link protocol parsers remain distinct from the eight additional native-only node types. Native-only does not mean cross-core support: each entry has an explicit per-core capability matrix and unsupported adapters reject it. OpenVPN `.ovpn` import requires `client`, one or more `remote` directives, inline CA plus either client certificate/private key or inline `auth-user-pass` credentials, and only the explicitly supported directives; external credential files and unsupported directives fail closed. OpenConnect is not currently modeled.
 
 The reference projects expose substantially broader protocol sets:
 
