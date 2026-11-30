@@ -1,13 +1,13 @@
 # Import compatibility comparison
 
-**Checked:** 2026-11-28  
+**Checked:** 2026-11-30
 **Reference projects:** Throne (throneproj/Throne, dev), v2rayN (2dust/v2rayN, master), and Mihomo-based clients: Clash Party (mihomo-party-org/clash-party, smart_core) plus Clash Verge Rev (clash-verge-rev/clash-verge-rev, dev).
 
 This comparison is about **importing profiles into Proxyctl's node model**, not whether a proxy core can run a protocol. The reference clients have different persistence models: several can retain an entire native configuration, while Proxyctl currently extracts standalone proxy nodes into ProxyNode.
 
 ## Executive result
 
-Proxyctl does **not** yet match the import coverage of any reference client. It currently handles sixteen protocols and a bounded subset of their native configuration fields. It is not a full profile manager/importer.
+Proxyctl does **not** yet match the import coverage of any reference client. It currently models twenty-two protocols and a bounded subset of their native configuration fields. It is not a full profile manager/importer.
 
 The current implementation now accepts the following JSON container shapes in addition to the original outbounds[] shape:
 
@@ -22,7 +22,7 @@ Subscription Base64 decoding accepts standard and URL-safe alphabets, with and w
 
 | Import shape | Proxyctl | Throne | v2rayN | Mihomo clients (Clash Party / Clash Verge Rev) |
 |---|---|---|---|---|
-| Plain share-link lists | Fourteen share-link protocols, including SSR/Hysteria/TUIC/AnyTLS/NaiveProxy/WireGuard/Juicity/SOCKS/HTTP | Broad protocol registry; mixed lines | Broad protocol formatter registry | Clash Party accepts SS/SSR, VMess, VLESS, Trojan, Hysteria/Hysteria2, TUIC, AnyTLS, SOCKS and HTTP(S); Clash Verge Rev additionally parses WireGuard URI |
+| Plain share-link lists | Fourteen share-link schemes/protocols plus native-only node types (SSR/Hysteria/TUIC/AnyTLS/NaiveProxy/WireGuard/Juicity/SOCKS/HTTP) | Broad protocol registry; mixed lines | Broad protocol formatter registry | Clash Party accepts SS/SSR, VMess, VLESS, Trojan, Hysteria/Hysteria2, TUIC, AnyTLS, SOCKS and HTTP(S); Clash Verge Rev additionally parses WireGuard URI |
 | Base64-wrapped share list | Yes; standard and URL-safe Base64 variants, conservative content detection | Yes; recursive document decoding | Yes; subscription decoding and additional subscription handling | Clash Party's local node paste parser does not decode an outer Base64 blob; native remote profiles are YAML. Clash Verge Rev profile retrieval is separate from URI parsing |
 | sing-box full JSON config | Extracts recognized outbounds[]; does not retain inbounds, route, DNS, endpoints or profile policy | Reads outbound and endpoint collections; unsupported native outbounds can be reported | Can retain a full sing-box config as a sing-box profile, and can also extract outbound entries | Not a general sing-box JSON profile importer |
 | sing-box single outbound | Yes, for supported protocols | Yes; preserved as a custom outbound when applicable | Yes | Not a general sing-box JSON importer |
@@ -41,24 +41,26 @@ The table deliberately distinguishes a native profile being stored as-is from pa
 
 ## Protocol coverage
 
-Proxyctl's domain enum currently contains only:
+Proxyctl's domain enum currently models twenty-two protocols:
 
-- VLESS
-- VMess
-- Trojan
-- Shadowsocks
-- ShadowsocksR (SSR; Mihomo import and generation)
-- Hysteria v1 (auth, bandwidth limits, obfuscation, receive windows and TLS)
-- Hysteria2
-- SOCKS5 (URL aliases `socks` and `socks5`)
-- HTTP proxy (URL aliases `http` and `https`)
-- TUIC (UUID/password, congestion control, UDP relay mode, zero-RTT, heartbeat, SNI controls and ALPN)
-- AnyTLS (password, TLS/ALPN and supported idle-session controls)
-- NaiveProxy (username/password and TLS)
-- WireGuard (public/private keys, local addresses, MTU, reserved bytes and keepalive)
-- Juicity (UUID/password, TLS/ALPN and congestion control)
-- Snell (native sing-box JSON and Mihomo YAML; PSK, optional user key, versions, reuse, network, HTTP obfuscation and v6 traffic shaping)
-- SSH proxy (Mihomo YAML only; password or private-key path, username and host-key settings)
+- VLESS, VMess, Trojan and Shadowsocks
+- ShadowsocksR / SSR (Mihomo import and generation)
+- Hysteria v1 and Hysteria2
+- SOCKS5 and HTTP(S)
+- TUIC and AnyTLS
+- NaiveProxy
+- WireGuard
+- Juicity
+- Snell (sing-box native JSON and Mihomo YAML; sing-box v4/v6, Mihomo v1-v6)
+- SSH (Mihomo YAML; password or private-key path)
+- Mieru (Mihomo YAML; TCP/UDP transport, single port or port range)
+- TrustTunnel (Mihomo YAML; HTTP/2 and QUIC options)
+- MASQUE (Mihomo YAML; key material and local addressing)
+- ShadowQUIC (Mihomo YAML)
+- Sudoku (Mihomo YAML; nested HTTP-mask options)
+- OpenVPN (Mihomo YAML and bounded inline-certificate `.ovpn` client files)
+
+The fourteen share-link protocol parsers remain distinct from the eight additional native-only node types. Native-only does not mean cross-core support: each entry has an explicit per-core capability matrix and unsupported adapters reject it. OpenVPN `.ovpn` import requires `client`, one or more `remote` directives, inline CA/client certificate/private key material, and only the explicitly supported directives; external credential files and unsupported directives fail closed. OpenConnect is not currently modeled.
 
 The reference projects expose substantially broader protocol sets:
 
@@ -67,11 +69,11 @@ The reference projects expose substantially broader protocol sets:
 - **Clash Party URI parser:** SS, SSR, VMess, VLESS, Trojan, Hysteria/Hysteria2, TUIC, AnyTLS, SOCKS and HTTP(S). Its node-type registry also includes Snell, WireGuard, ShadowQUIC, SSH, Mieru, MASQUE, TrustTunnel, OpenVPN, Tailscale, ZeroTier and EasyTier among other native Mihomo node types.
 - **Clash Verge Rev URI parser:** SS, SSR, VMess, VLESS, Trojan, AnyTLS, Hysteria, Hysteria2, TUIC, WireGuard, HTTP(S), and SOCKS.
 
-Therefore, the following are definite Proxyctl protocol gaps relative to at least one reference: the other protocols listed above. SOCKS5 and HTTP proxy nodes have normalized models, URL and structured import paths, and sing-box/Xray/Mihomo adapter generation. Snell is normalized from native sing-box/Mihomo imports and generated by sing-box 1.14.5 (v4/v6) and Mihomo (v1-v6); Xray is explicitly unsupported. SSH proxy import and generation are Mihomo-only, with password and private-key-path authentication; sing-box and Xray are explicitly unsupported. SSR has a normalized model and Base64 share-link/Mihomo YAML import with Mihomo adapter generation; sing-box and Xray are explicitly unsupported. Hysteria v1, TUIC, AnyTLS, NaiveProxy, WireGuard and Juicity have normalized models, share-link and native sing-box/Mihomo import paths, and sing-box/Mihomo adapter generation; Xray is explicitly unsupported for these six.
+Therefore, the following are definite Proxyctl protocol gaps relative to at least one reference: the remaining protocols listed above. SOCKS5 and HTTP proxy nodes have normalized models, URL and structured import paths, and sing-box/Xray/Mihomo adapter generation. Snell is normalized from native sing-box/Mihomo imports and generated by sing-box 1.14.5 (v4/v6) and Mihomo (v1-v6); Xray is explicitly unsupported. SSH proxy import and generation are Mihomo-only, with password and private-key-path authentication; sing-box and Xray are explicitly unsupported. SSR has a normalized model and Base64 share-link/Mihomo YAML import with Mihomo adapter generation; sing-box and Xray are explicitly unsupported. Hysteria v1, TUIC, AnyTLS, NaiveProxy, WireGuard and Juicity have normalized models, share-link and native sing-box/Mihomo import paths, and sing-box/Mihomo adapter generation; Xray is explicitly unsupported for these six.
 
 ## Field and fidelity gaps
 
-Even for the sixteen currently modeled protocols, Proxyctl is not a complete native-profile importer:
+Even for the twenty-two currently modeled protocols, Proxyctl is not a complete native-profile importer:
 
 - Structured sing-box/Xray/Mihomo fields are mapped only where explicit normalization exists. Unknown or unsupported nested structures may cause an entry to be skipped.
 - Profile-level settings (routing, DNS, inbounds, listeners, groups, providers, rules, and health checks) are not represented in ProxyNode.
@@ -79,7 +81,7 @@ Even for the sixteen currently modeled protocols, Proxyctl is not a complete nat
 - Xray custom outbound semantics and full Xray config arrays are not retained verbatim.
 - SIP008 Shadowsocks JSON preserves a bounded, control-free plugin string. The existing SIP003 adapter parser validates supported plugin syntax; sing-box and Mihomo support the tested `obfs-local` form, while Xray correctly reports SIP003 plugins as unsupported. Unknown plugin implementations remain preserved but fail per-core compatibility instead of being silently discarded.
 - Clash YAML proxy sequences and name-to-proxy maps are accepted; mapping keys supply names only when the node has no explicit name. YAML merge keys are expanded with explicit fields taking precedence. For merge sequences, the earlier mapping wins when keys overlap. The import file reader is bounded to 8 MiB. JSON is bounded to 8 MiB and 10,000 outbound entries. YAML is bounded to 2 MiB, 10,000 proxy entries, 100,000 expanded nodes, and 64 levels of nesting. These are defensive parser limits; exact behavior still needs comparison against the selected Mihomo version.
-- Protocols outside the sixteen-value enum cannot be represented, even if an adapter core supports them.
+- Protocols outside the twenty-two-value enum cannot be represented, even if an adapter core supports them.
 - Adapter compatibility remains core- and version-specific; source import success must not be interpreted as universal core compatibility.
 
 ## Recommended implementation order

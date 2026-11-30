@@ -7,7 +7,7 @@ This document is the current status summary. Historical design notes remain in t
 ## Implemented product scope
 
 - Linux-first Rust CLI for managing stored proxy nodes and three managed cores: sing-box, Xray and Mihomo.
-- Sixteen normalized protocols: VLESS, VMess, Trojan, Shadowsocks, ShadowsocksR, Hysteria v1, Hysteria2, SOCKS5, HTTP, NaiveProxy, WireGuard, Juicity, TUIC, AnyTLS, Snell and SSH.
+- Twenty-two normalized protocols: VLESS, VMess, Trojan, Shadowsocks, ShadowsocksR, Hysteria v1, Hysteria2, SOCKS5, HTTP, NaiveProxy, WireGuard, Juicity, TUIC, AnyTLS, Snell, SSH, Mieru, TrustTunnel, MASQUE, ShadowQUIC, Sudoku and OpenVPN.
 - Share-link import, conservative Base64 subscription decoding, sing-box/Xray JSON outbound extraction, SIP008 Shadowsocks JSON and Mihomo proxy-list YAML.
 - Per-entry safe import diagnostics, deduplication, persistent redb storage, per-core compatibility analysis and native config generation/validation.
 - Core setup/update, loopback activation and stop, benchmark profiles, three-attempt sample handling, history, reporting, sorting and pruning.
@@ -16,7 +16,7 @@ This document is the current status summary. Historical design notes remain in t
 
 ## Import compatibility status
 
-Current import support is intentionally bounded to the sixteen-protocol `ProxyNode` model. The importer handles share-link lists (including Base64 SSR links), supported Base64-wrapped URL/JSON/YAML documents, single and collection-style sing-box/Xray JSON outbounds, SIP008 Shadowsocks JSON and Mihomo `proxies[]` YAML. SSR is Mihomo-only; Hysteria v1, TUIC, AnyTLS, NaiveProxy, WireGuard and Juicity are supported by sing-box and Mihomo; Snell is supported from native sing-box JSON (v4/v6) and Mihomo YAML (v1-v6); SSH is supported from Mihomo YAML only; Xray and sing-box incompatibilities are explicit. Recognized settings are normalized and retained; unsupported nested fields are rejected per entry, and retained options are checked separately by each core adapter.
+Current import support is intentionally bounded to the twenty-two-protocol `ProxyNode` model. The importer handles share-link lists (including Base64 SSR links), supported Base64-wrapped URL/JSON/YAML documents, single and collection-style sing-box/Xray JSON outbounds, SIP008 Shadowsocks JSON and Mihomo `proxies[]` YAML. SSR is Mihomo-only; Hysteria v1, TUIC, AnyTLS, NaiveProxy, WireGuard and Juicity are supported by sing-box and Mihomo; Snell is supported from native sing-box JSON (v4/v6) and Mihomo YAML (v1-v6); SSH, Mieru, TrustTunnel, MASQUE, ShadowQUIC, Sudoku and OpenVPN are supported from Mihomo YAML only (OpenVPN also accepts bounded inline-certificate `.ovpn` client files); Xray and sing-box incompatibilities are explicit. Recognized settings are normalized and retained; unsupported nested fields are rejected per entry, and retained options are checked separately by each core adapter.
 
 Recent hardening preserves SIP008 plugin strings for per-core validation (Xray correctly rejects SIP003 plugins), tests Mihomo merge-sequence precedence and explicit overrides, and bounds import files to 8 MiB, JSON to 8 MiB/10,000 outbounds, and YAML to 2 MiB/10,000 proxies/100,000 expanded nodes/64 nesting levels.
 

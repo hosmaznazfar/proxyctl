@@ -76,7 +76,7 @@ No critical SOLID violation was found that justifies a broad rewrite before real
 
 ## Recommended next work
 
-1. Finish the current import compatibility hardening and local verification; preserve the explicit fourteen-protocol scope and per-core rejection semantics.
+1. Finish the current import compatibility hardening and local verification; preserve the explicit twenty-two-protocol model and separate share-link/native-only protocol scope and per-core rejection semantics.
 2. Complete the separate user-run real-world benchmark comparison using the validation runbook.
 3. Have the maintainer perform the native TUN real-host validation matrix before TUN is considered stable.
 4. Move shell-completion installation/generation and interactive prompts out of `cli/mod.rs` when that CLI support area is next changed.

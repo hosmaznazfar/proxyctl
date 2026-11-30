@@ -470,7 +470,7 @@ A release decision must be based on the following current status, not on the his
 | Requirement area | Current status | Release note |
 |---|---|---|
 | CLI command structure and help | Implemented | Includes node management, import, core management, benchmarking, activation and explicit TUN commands. |
-| Share-link and structured import | Implemented for bounded scope | Fourteen normalized protocols; supported JSON/YAML/SIP008/SSR forms with per-core compatibility. Additional protocols and full native-profile preservation remain out of scope. |
+| Share-link and structured import | Implemented for bounded scope | Twenty-two normalized protocols; supported share-link, JSON/YAML/SIP008/SSR and bounded OpenVPN `.ovpn` forms with per-core compatibility. Remaining chain-based/overlay/custom protocols and full native-profile preservation are separate gaps. |
 | Add/deduplicate/list/show/remove/restore | Implemented | redb persistence retains stable record IDs and benchmark references. |
 | Secret masking and local file safety | Implemented | Keep regression coverage for diagnostics, debug output and permissions. |
 | Core compatibility/config generation | Implemented | Per-core compatibility is explicit; native binary validation requires installed managed cores. |
