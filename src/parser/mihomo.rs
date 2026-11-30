@@ -98,6 +98,12 @@ fn skip_reason(value: &Value) -> &'static str {
     else {
         return "proxy entry is missing a valid type";
     };
+    let network = mapping
+        .get(Value::String("network".into()))
+        .and_then(Value::as_str);
+    if network.is_some_and(|network| network.eq_ignore_ascii_case("xdrive")) {
+        return "XDRIVE requires VLESS Encryption, Mux and remote-storage configuration; it is not representable as a standalone server/port proxy node";
+    }
     if matches!(
         kind.to_ascii_lowercase().as_str(),
         "shadowtls"
@@ -549,6 +555,12 @@ fn normalized_options(v: &Value, protocol: Protocol) -> Option<Vec<OptionEntry>>
 }
 
 fn parse_proxy(v: &Value) -> Option<ProxyNode> {
+    if v.get("network")
+        .and_then(Value::as_str)
+        .is_some_and(|network| network.eq_ignore_ascii_case("xdrive"))
+    {
+        return None;
+    }
     let p = match v.get("type")?.as_str()?.to_ascii_lowercase().as_str() {
         "vless" => Protocol::Vless,
         "vmess" => Protocol::Vmess,

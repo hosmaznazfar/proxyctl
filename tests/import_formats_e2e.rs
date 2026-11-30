@@ -1298,15 +1298,20 @@ fn mihomo_known_non_node_protocols_report_specific_safe_skip_reason() {
   - {name: zero, type: zerotier}
   - {name: easy, type: easytier}
   - {name: shadow, type: shadowtls, server: shadow.fixture.invalid, port: 443}
+  - {name: xdrive, type: vless, server: storage.fixture.invalid, port: 443, uuid: 11111111-1111-4111-8111-111111111131, network: xdrive}
 "#;
     let parsed = mihomo::parse_profile_detailed(yaml).unwrap();
     assert!(parsed.nodes.is_empty());
-    assert_eq!(parsed.skipped.len(), 8);
+    assert_eq!(parsed.skipped.len(), 9);
     assert!(
-        parsed
-            .skipped
+        parsed.skipped[..8]
             .iter()
             .all(|entry| entry.reason.contains("requires chained outbounds"))
+    );
+    assert!(
+        parsed.skipped[8]
+            .reason
+            .contains("XDRIVE requires VLESS Encryption, Mux")
     );
 }
 

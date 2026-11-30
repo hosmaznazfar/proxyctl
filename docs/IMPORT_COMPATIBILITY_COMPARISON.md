@@ -75,6 +75,7 @@ The standalone-node protocol-coverage stage now covers the twenty-two normalized
 
 The Mihomo node importer now distinguishes these recognized upstream/client types from arbitrary unknown proxy types and reports a fixed reason rather than silently dropping them:
 
+- **XDRIVE:** requires VLESS Encryption, Mux, and remote-storage service configuration; it does not connect to a conventional server/port endpoint and needs a richer endpoint/transport model.
 - **ShadowTLS standalone nodes:** require a chained outbound/detour. Mihomo's Shadowsocks plugin and TLS extension forms are supported where represented in their native parent node, but a standalone ShadowTLS wrapper is not flattened into a normal proxy node.
 - **AmneziaWG:** Amnezia-specific handshake/packet obfuscation fields are not equivalent to ordinary WireGuard `reserved` bytes and are not represented by the current adapters.
 - **DNSTT / VayDNS / MasterDNS:** client-specific tunnel transports require custom binaries/outbounds and are not native ProxyNode protocols for the installed cores.
