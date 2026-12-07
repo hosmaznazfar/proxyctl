@@ -154,6 +154,11 @@ impl ManagedCoreProcess {
             let mut child = spawn_core(core, executable, config.path(), &log)?;
             match wait_for_listeners(&mut child, &ports, attempt_timeout) {
                 Ok(()) => {
+                    // Mihomo opens its mixed listeners before compatible outbound
+                    // providers finish initializing. Avoid probing during that window.
+                    if core == CoreId::Mihomo {
+                        thread::sleep(Duration::from_secs(2));
+                    }
                     return Ok(Self {
                         child,
                         _config: config,

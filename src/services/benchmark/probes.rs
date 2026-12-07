@@ -52,10 +52,14 @@ pub(super) fn execute_latency_batch(
                     }
                     let sender = sender.clone();
                     scope.spawn(move || {
-                        let result =
-                            BenchmarkHttpClient::new_with_timeout(entry.port, settings, timeout)
-                                .map_err(|_| MeasurementFailure::Unavailable)
-                                .and_then(|client| client.latency());
+                        let result = BenchmarkHttpClient::new_with_timeout_and_curl(
+                            entry.port,
+                            settings,
+                            timeout,
+                            core == CoreId::Mihomo,
+                        )
+                        .map_err(|_| MeasurementFailure::Unavailable)
+                        .and_then(|client| client.latency());
                         let _ = sender.send((offset + local_index, result));
                     });
                 }

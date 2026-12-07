@@ -2,6 +2,7 @@
 
 use std::{
     io::Read,
+    process::Command,
     time::{Duration, Instant},
 };
 
@@ -114,6 +115,7 @@ pub struct BenchmarkHttpClient {
     upload_url: Url,
     proxy_url: String,
     request_timeout: Duration,
+    use_curl_for_latency: bool,
 }
 
 impl BenchmarkHttpClient {
@@ -130,6 +132,16 @@ impl BenchmarkHttpClient {
         port: u16,
         settings: &BenchmarkSettings,
         timeout: Duration,
+    ) -> anyhow::Result<Self> {
+        Self::new_with_timeout_and_curl(port, settings, timeout, false)
+    }
+
+    /// Build a client that can use curl directly for latency on Mihomo listeners.
+    pub fn new_with_timeout_and_curl(
+        port: u16,
+        settings: &BenchmarkSettings,
+        timeout: Duration,
+        use_curl_for_latency: bool,
     ) -> anyhow::Result<Self> {
         validate_settings(settings)?;
         ensure!(port != 0, "benchmark proxy port must be non-zero");
@@ -158,18 +170,32 @@ impl BenchmarkHttpClient {
             upload_url,
             proxy_url,
             request_timeout: timeout,
+            use_curl_for_latency,
         })
     }
 
     /// Measure a real HTTP response through the proxy; 204 No Content is valid.
     pub fn latency(&self) -> Result<Measurement, MeasurementFailure> {
+        if self.use_curl_for_latency {
+            return self.curl_latency_fallback();
+        }
         let started = Instant::now();
-        let _response = self
+        let response = self
             .agent
             .get(self.latency_url.as_str())
             .header("Accept-Encoding", "identity")
-            .call()
-            .map_err(classify_error)?;
+            .call();
+        if let Err(error) = response {
+            let failure = classify_error(error);
+            if failure == MeasurementFailure::IncompleteResponse {
+                // Mihomo's mixed/listener inbounds can close ureq's proxy exchange
+                // before ureq accepts the response, even though the same listener
+                // serves the request correctly to curl. Retry only this phase with
+                // curl and retain time-to-first-byte semantics.
+                return self.curl_latency_fallback();
+            }
+            return Err(failure);
+        }
         // Latency is strictly time-to-response-headers. Do not read the body:
         // body transfer time and body-read failures belong to throughput semantics.
         let duration = started.elapsed();
@@ -179,6 +205,39 @@ impl BenchmarkHttpClient {
             transferred_bytes: None,
             partial: false,
         })
+    }
+
+    fn curl_latency_fallback(&self) -> Result<Measurement, MeasurementFailure> {
+        let timeout = format!("{:.3}", self.request_timeout.as_secs_f64().max(0.001));
+        let mut command = Command::new("curl");
+        command.args([
+            "--disable",
+            "--silent",
+            "--show-error",
+            "--location",
+            "--max-redirs",
+            "5",
+        ]);
+        if let Some(address) = self.proxy_url.strip_prefix("socks5h://") {
+            command.arg("--socks5-hostname").arg(address);
+        } else {
+            command.arg("--proxy").arg(&self.proxy_url);
+        }
+        let output = command
+            .arg("--connect-timeout")
+            .arg(&timeout)
+            .arg("--max-time")
+            .arg(&timeout)
+            .arg("--header")
+            .arg("Accept-Encoding: identity")
+            .arg("--output")
+            .arg("/dev/null")
+            .arg("--write-out")
+            .arg("%{time_starttransfer}\\t%{http_code}")
+            .arg(self.latency_url.as_str())
+            .output()
+            .map_err(|_| MeasurementFailure::Unavailable)?;
+        parse_curl_latency_output(&output.stdout)
     }
 
     /// Measure a profile-bounded download. Warm-up traffic is discarded; measured
@@ -260,6 +319,7 @@ impl BenchmarkHttpClient {
                     upload_url: self.upload_url.clone(),
                     proxy_url: self.proxy_url.clone(),
                     request_timeout: per_attempt_timeout,
+                    use_curl_for_latency: self.use_curl_for_latency,
                 };
                 let callback = std::sync::Arc::clone(&progress_callback);
                 let counters = std::sync::Arc::clone(&stream_progress);
@@ -474,6 +534,36 @@ impl BenchmarkHttpClient {
             partial: false,
         })
     }
+}
+
+fn parse_curl_latency_output(output: &[u8]) -> Result<Measurement, MeasurementFailure> {
+    let output = std::str::from_utf8(output).map_err(|_| MeasurementFailure::InvalidResponse)?;
+    let (time_to_first_byte, status) = output
+        .trim()
+        .split_once('\t')
+        .ok_or(MeasurementFailure::InvalidResponse)?;
+    let status = status
+        .parse::<u16>()
+        .map_err(|_| MeasurementFailure::InvalidResponse)?;
+    if status == 0 {
+        return Err(MeasurementFailure::Unreachable);
+    }
+    if status >= 400 {
+        return Err(MeasurementFailure::HttpStatus(status));
+    }
+    let seconds = time_to_first_byte
+        .parse::<f64>()
+        .map_err(|_| MeasurementFailure::InvalidResponse)?;
+    if !seconds.is_finite() || seconds <= 0.0 || seconds > 3_600.0 {
+        return Err(MeasurementFailure::InvalidResponse);
+    }
+    let duration = Duration::from_secs_f64(seconds);
+    Ok(Measurement {
+        value: duration.as_secs_f64() * 1_000.0,
+        duration,
+        transferred_bytes: None,
+        partial: false,
+    })
 }
 
 fn is_retryable_download_failure(failure: MeasurementFailure) -> bool {
@@ -704,6 +794,7 @@ mod tests {
             upload_url: Url::parse("https://127.0.0.1/upload").unwrap(),
             proxy_url: String::new(),
             request_timeout: Duration::from_secs(2),
+            use_curl_for_latency: false,
         };
 
         assert_eq!(client.latency().unwrap_err(), MeasurementFailure::TlsFailed);
@@ -798,6 +889,7 @@ mod tests {
             upload_url: Url::parse("http://measurement.invalid/upload").unwrap(),
             proxy_url: String::new(),
             request_timeout: Duration::from_secs(2),
+            use_curl_for_latency: false,
         };
 
         assert!(client.latency().unwrap().value >= 0.0);
@@ -877,6 +969,7 @@ mod tests {
             upload_url: Url::parse("http://measurement.invalid/upload").unwrap(),
             proxy_url: String::new(),
             request_timeout: Duration::from_secs(2),
+            use_curl_for_latency: false,
         };
 
         assert!(client.latency().is_ok());
@@ -928,6 +1021,7 @@ mod tests {
             upload_url: Url::parse("http://measurement.invalid/upload").unwrap(),
             proxy_url,
             request_timeout: Duration::from_secs(3),
+            use_curl_for_latency: false,
         };
 
         let mut progress = Vec::new();
@@ -985,6 +1079,7 @@ mod tests {
             upload_url: Url::parse("http://measurement.invalid/upload").unwrap(),
             proxy_url: String::new(),
             request_timeout: Duration::from_secs(2),
+            use_curl_for_latency: false,
         };
 
         let measurement = client.download(64 * 1024, |_| {}).unwrap();
@@ -1031,6 +1126,7 @@ mod tests {
             upload_url: Url::parse("http://measurement.invalid/upload").unwrap(),
             proxy_url: String::new(),
             request_timeout: Duration::from_secs(2),
+            use_curl_for_latency: false,
         };
         assert_eq!(
             client.download(8, |_| {}),
@@ -1073,6 +1169,7 @@ mod tests {
             upload_url: Url::parse("http://measurement.invalid/upload").unwrap(),
             proxy_url: String::new(),
             request_timeout: Duration::from_secs(2),
+            use_curl_for_latency: false,
         };
 
         assert_eq!(
@@ -1124,6 +1221,7 @@ mod tests {
             upload_url: Url::parse("http://measurement.invalid/upload").unwrap(),
             proxy_url: String::new(),
             request_timeout: Duration::from_secs(2),
+            use_curl_for_latency: false,
         };
 
         assert_eq!(client.upload(8), Err(MeasurementFailure::HttpStatus(500)));
@@ -1196,6 +1294,7 @@ mod tests {
             upload_url: Url::parse(&format!("{endpoint}/upload")).unwrap(),
             proxy_url: String::new(),
             request_timeout: Duration::from_secs(2),
+            use_curl_for_latency: false,
         };
 
         let measurement = client.download(32 * 1024, |_| {}).unwrap();
@@ -1291,6 +1390,22 @@ mod tests {
         assert_eq!(
             classify_error(ureq::Error::StatusCode(502)),
             MeasurementFailure::HttpStatus(502)
+        );
+    }
+
+    #[test]
+    fn parses_curl_latency_fallback_without_accepting_bad_status_or_timing() {
+        let measurement = parse_curl_latency_output(b"0.125000\t200").unwrap();
+        assert_eq!(measurement.value, 125.0);
+        assert_eq!(measurement.transferred_bytes, None);
+        assert_eq!(measurement.duration, Duration::from_millis(125));
+        assert_eq!(
+            parse_curl_latency_output(b"0.2\t502"),
+            Err(MeasurementFailure::HttpStatus(502))
+        );
+        assert_eq!(
+            parse_curl_latency_output(b"0.0\t000"),
+            Err(MeasurementFailure::Unreachable)
         );
     }
 
