@@ -2,7 +2,7 @@
 
 **A lightweight command-line tool for managing proxy nodes and measuring how they perform.**
 
-proxyctl keeps your nodes in one place, tests them with sing-box, Xray, and Mihomo, and lets you compare latency, download, and upload results before choosing a node.
+proxyctl keeps your nodes in one place, tests them with sing-box, Xray, and Mihomo, and helps you compare latency, download, and upload results before choosing a node.
 
 **Read this page in:** English · [فارسی](README.fa.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
@@ -10,11 +10,31 @@ proxyctl keeps your nodes in one place, tests them with sing-box, Xray, and Miho
 
 ## What you can do
 
-- **Keep nodes organized.** Add a share link, import a file, search your collection, and inspect or remove entries.
-- **Test with different cores.** Use managed installations of sing-box, Xray, and Mihomo.
-- **Measure more than ping.** Run latency, download, and upload tests.
-- **Compare results.** Review recent measurements, history, and per-core results.
-- **Use a local proxy.** Activate a node for applications that you configure to use the local listener.
+- **Manage nodes:** add share links, import supported files, search, inspect, and remove entries.
+- **Use different proxy cores:** test with managed installations of sing-box, Xray, and Mihomo.
+- **Measure real performance:** run latency, download, and upload tests.
+- **Compare results:** review recent measurements, history, and per-core results.
+- **Use a local proxy:** activate a node for applications you configure to use the local listener.
+
+## Import formats and file types
+
+The current Proxyctl CLI import documentation covers these inputs:
+
+| File or input | Supported content |
+|---|---|
+| Plain text (`.txt` or another text filename) | One supported proxy URI per line |
+| Base64 text subscription | Decodes when the result clearly matches a supported URL list, JSON profile, or Mihomo YAML profile |
+| sing-box JSON (`.json`) | Recognized proxy entries in `outbounds[]` |
+| Xray JSON (`.json`) | Recognized proxy entries in `outbounds[]` |
+| Mihomo / Clash YAML (`.yaml`, `.yml`) | Recognized proxy entries in `proxies[]` |
+
+The documented share-link schemes are **VLESS, VMess, Trojan, Shadowsocks SIP002, and Hysteria2**.
+
+A configuration may contain more than proxy endpoints. Routing rules, DNS policy, inbounds, listeners, groups, and other profile-level settings are not automatically converted into standalone nodes. A parsed node may also be incompatible with a particular proxy core; parsing and per-core compatibility are separate checks.
+
+The separate [proxy-importers Rust library](https://github.com/hosmaznazfar/proxy-importers) has an OpenVPN `.ovpn` importer behind its `ovpn` feature, in addition to its share-link, JSON, and YAML importers. This does **not** by itself mean OpenVPN import is integrated into the current Proxyctl CLI.
+
+Application-specific formats such as NPVS/NPVT, HTTP Injector (`.ehi`), HTTP Custom (`.hc`), TLS Tunnel (`.tls`), Dark Tunnel (`.dark`), and ZIVPN (`.ziv`) are not claimed as supported by the current public Proxyctl CLI importer. Check the [detailed format matrix](docs/IMPORT_FORMATS.md) for the boundary between CLI and library support.
 
 ## Get started
 
@@ -48,7 +68,7 @@ proxyctl setup --core mihomo
 
 proxyctl downloads official release files, verifies their published SHA-256 digest, and stores managed cores in its own data directory. It does not replace system-installed cores.
 
-### 3. Add your nodes
+### 3. Add and inspect nodes
 
 Add a share link:
 
@@ -56,10 +76,12 @@ Add a share link:
 proxyctl add "vless://..."
 ```
 
-Or import a text file:
+Or import a supported file:
 
 ```sh
 proxyctl import ~/Documents/servers.txt
+proxyctl import ~/Documents/profile.json
+proxyctl import ~/Documents/config.yaml
 ```
 
 Then browse and inspect your collection:
@@ -84,8 +106,6 @@ Use `proxyctl test --help` to see the available test profiles and options.
 
 ### 5. Connect an application
 
-Activate a node, check its status, and stop it when you are finished:
-
 ```sh
 proxyctl use 1 --core sing-box
 proxyctl status
@@ -103,16 +123,14 @@ The ordinary mode is designed to stay local:
 - It does not change DNS settings, network routes, or firewall rules.
 - It manages only proxyctl's own core processes and managed binaries.
 
-**TUN is experimental.** It is a separate, explicit mode that requires elevated permissions. It is not presented as production-ready; do not enable it unless you understand the risks and have reviewed its limitations.
+**TUN is experimental.** It is a separate, explicit mode that requires elevated permissions. It is not presented as production-ready; review its limitations before enabling it.
 
 ## Help
 
-You can get command-specific help at any time:
-
 ```sh
 proxyctl --help
-proxyctl setup --help
 proxyctl import --help
+proxyctl setup --help
 proxyctl test --help
 proxyctl use --help
 ```
