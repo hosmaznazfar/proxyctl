@@ -1,93 +1,73 @@
-# Import format coverage and implementation contract
+# Import formats and file support
 
-This document separates **share-link parsing** from **structured profile import**. They are different source formats and must not be treated as interchangeable.
+This page describes the formats currently documented for the public `proxyctl import FILE` command. It distinguishes individual share links, text subscriptions, and structured configuration files. A parser accepting a format does not mean every imported setting can be represented by every proxy core.
 
-## Current behavior
+## Supported input types
 
-The current `proxyctl import FILE` implementation reads a newline-delimited list of individual proxy URLs. The parser recognizes:
+| Input / file type | Content expected | Current documented support |
+|---|---|---|
+| Plain text (`.txt`, or another text filename) | One supported proxy URI per line | Supported |
+| Base64 text subscription | Base64-encoded UTF-8 text that decodes clearly to a URL list, JSON profile, or Mihomo YAML document | Conservative decoding supported |
+| sing-box JSON (`.json`) | A configuration containing `outbounds[]` | Supported for recognized proxy outbound types |
+| Xray JSON (`.json`) | A configuration containing `outbounds[]` and recognized protocol settings | Supported for recognized proxy outbound protocols |
+| Mihomo / Clash YAML (`.yaml`, `.yml`) | A configuration containing `proxies:` | Supported for recognized proxy entries |
+| OpenVPN profile (`.ovpn`) | OpenVPN client profile | Supported by the separate `proxy-importers` library's `ovpn` feature; not listed as supported by the current Proxyctl CLI import contract |
+| Application-specific formats (for example `.npvs`, `.npvt`, `.hat`, `.ehi`, `.hc`, `.tls`, `.dark`, or `.ziv`) | App-specific profile or archive | Not documented as supported by the current public Proxyctl CLI importer |
 
-| Source scheme | Current parser |
-|---|---:|
+File extensions are hints, not proof of format. The importer should identify structured content from its contents; renaming an unsupported file does not convert it into a supported format.
+
+## Share-link schemes
+
+The current Proxyctl import-format contract documents these URI schemes:
+
+| Scheme | Status |
+|---|---|
 | VLESS | Supported |
-| VMess (base64 JSON payload) | Supported |
+| VMess (Base64 JSON payload) | Supported |
 | Trojan | Supported |
 | Shadowsocks SIP002 | Supported |
-| Hysteria2 / hy2 | Supported |
-| Other share-link schemes | Unsupported |
+| Hysteria2 / `hy2` | Supported |
+| Other share-link schemes | Not currently documented as supported |
 
-The parser preserves repeated URI query parameters and structured VMess JSON option values. The adapters then decide whether each retained setting can be represented by sing-box, Xray, or Mihomo. A successful parse does not imply compatibility with every core.
+The parser preserves repeated URI query parameters and structured VMess JSON option values. A successfully parsed node is not automatically compatible with every target core.
 
-**sing-box and Xray JSON outbound profiles are now accepted by `import FILE`.** The current increment extracts recognized outbound types and preserves native settings in option entries. Mihomo/Clash YAML proxy-list import (`proxies:`) is now supported. Plain-text Base64 subscription payloads are decoded conservatively when the decoded text is clearly a URL list, JSON profile, or Mihomo YAML document. Mihomo YAML detection tolerates a UTF-8 BOM, a YAML document-start marker, and leading comments or blank lines. YAML entries that are unsupported or malformed are reported individually with one-based positions inside `proxies[]`; diagnostics use fixed messages and never echo source values. Import diagnostics and complete protocol-field compatibility are still being expanded.
+## Structured profiles
 
-## Format scope
+- **sing-box JSON:** recognized proxy outbounds are extracted from `outbounds[]`.
+- **Xray JSON:** recognized proxy outbounds and protocol settings are extracted from `outbounds[]`.
+- **Mihomo / Clash YAML:** recognized entries are extracted from `proxies[]`.
+- **Base64 subscriptions:** decoded only when the payload clearly resembles a supported URL list, JSON profile, or Mihomo YAML document. Unclear payloads are not guessed.
 
-The importer uses a format-aware pipeline with independent decoders and one shared normalized node model:
+Mihomo YAML detection tolerates a UTF-8 BOM, a YAML document-start marker, and leading comments or blank lines. Unsupported or malformed entries are reported individually with one-based positions inside `proxies[]`. Diagnostics must not echo source values.
 
-| Input format | Primary source shape | Planned extraction |
-|---|---|---|
-| Share-link list | One URI per line | Existing URI parser |
-| sing-box JSON | `outbounds[]` | Supported proxy outbound types and their protocol-specific fields |
-| Xray JSON | `outbounds[]` | Supported proxy outbound protocols and `streamSettings` |
-| Mihomo / Clash YAML | `proxies[]` | Supported proxy entries and protocol-specific options (implemented) |
-| Base64 subscription | UTF-8 Base64 payload | Conservative decoding to clearly recognizable URL lists, JSON profiles, or Mihomo YAML profiles; other data remains unchanged |
+## Important boundaries
 
-The initial structured-profile scope is **proxy endpoint extraction**. Routing rules, DNS policy, inbounds, listeners, selectors, groups, health checks, and profile-level policy are not node connection settings. They must be reported as out-of-scope profile data rather than silently presented as imported nodes.
+The structured-profile import scope is proxy endpoint extraction. Routing rules, DNS policy, inbounds, listeners, selectors, groups, health checks, providers, and profile-level policy are not standalone node connection settings. They must be reported as profile-level or out-of-scope data rather than silently presented as imported nodes.
 
-## Required importer contract
+Importer support and core support are separate questions. A node may be valid source data but unsupported by one target core. Keep the node when parsing succeeds and report per-core compatibility separately.
 
-1. **Detect format before parsing.** Use explicit structural signatures (for example, sing-box `outbounds`, Xray `outbounds` plus protocol settings, or Mihomo `proxies`). Do not guess from filename extensions alone.
-2. **Keep source decoding separate from core adapters.** Each format decoder maps its native fields into the core-independent `ProxyNode` model. Adapters remain responsible for sing-box, Xray, and Mihomo output.
-3. **Preserve source values.** Keep original source material protected as sensitive data, and retain every recognized option including structured values and repeated values where the source format permits them.
-4. **Never silently drop meaningful settings.** Every field must be classified as mapped, intentionally irrelevant to a standalone node, unsupported by the importer, or conflicting/invalid. Unsupported or lossy fields produce import warnings with human-readable default text and optional developer detail.
-5. **Separate profile-level and node-level data.** A profile's routing/DNS/inbound configuration cannot be represented by a single node. Explain this distinction in the import summary.
-6. **Fail closed on ambiguous credentials or semantics.** Do not infer missing protocol credentials, convert one TLS/REALITY mode into another, or coerce transport fields across protocols.
-7. **Keep diagnostics secret-safe.** Warnings and failures must never print UUIDs, passwords, private keys, subscription URLs, or raw source fragments.
-8. **Report per-core compatibility after normalization.** One imported node may be valid for one core and unsupported by another. Do not reject a valid source node solely because one target core cannot represent it.
-9. **Make batch imports transactional only at the record level.** A malformed entry should not discard unrelated valid entries. The summary must distinguish added, duplicate, invalid, and warning counts.
-10. **Test fixtures must be synthetic.** No live endpoints, credentials, subscription URLs, or copied personal profiles belong in the repository.
+## Import result behavior
 
-## Field mapping checklist
+A batch import must handle each record independently:
 
-Structured decoders must explicitly cover, where present and meaningful:
+- A malformed entry must not prevent unrelated valid entries from being imported.
+- The summary must distinguish added, duplicate, invalid, and warning counts.
+- Warnings must identify unsupported or lossy settings without exposing UUIDs, passwords, private keys, subscription URLs, or raw source fragments.
+- Original source files are read-only.
 
-- Endpoint: server/address, port, display name/tag.
-- Credentials: UUID/user ID, password, Shadowsocks method, protocol-specific authentication.
-- Transport: TCP/raw, WebSocket, gRPC, HTTP/2, HTTPUpgrade, XHTTP, and any source transport not yet supported.
-- Transport details: host/authority, path/service name, headers, gRPC mode, WebSocket early data, XHTTP mode and extras.
-- TLS: enabled state, server name/SNI, ALPN, uTLS fingerprint, insecure verification flag.
-- REALITY: public key, short ID, SpiderX, ML-DSA verification material.
-- Protocol options: VLESS flow/encryption, VMess cipher/alter ID, Shadowsocks plugin and options, Hysteria2 obfuscation and packet sizing.
-- Advanced source fields: multiplex, packet encoding, ECH, certificate pins/name verification, detours, interface binding, routing marks, and any other non-default field. If not representable in the node model, warn rather than discard.
+## Library versus CLI support
 
-This is a checklist, not a claim that every field is supported by every core. Native schema/version validation remains required before a mapping is marked supported.
+The separate [proxy-importers library](https://github.com/hosmaznazfar/proxy-importers) exposes a feature-selectable Rust API. Its current facade features include share links, sing-box JSON, Xray JSON, SIP008 JSON, Mihomo/Clash YAML, and OpenVPN `.ovpn` profiles. That library capability must not be read as proof that every format is already wired into the Proxyctl CLI.
 
-## Reference behavior and compatibility boundaries
+The current public Proxyctl CLI contract above does not claim support for application-specific formats such as NPVS/NPVT, HTTP Injector, HTTP Custom, TLS Tunnel, Dark Tunnel, or ZIVPN. Add those formats to this table only after their importer implementation, tests, and CLI integration are present in the public source.
 
-- v2rayN accepts multiple profile types and imports share links, QR codes, and subscriptions. Its formatter behavior is useful for source-field interpretation, especially VMess JSON and URI aliases.
-- Throne supports a broad protocol set and multiple subscription/config formats. Its parser diagnostics and import report separation are useful architectural references.
-- sing-box and Mihomo core capabilities are not equivalent to the import capabilities of every GUI client built around those cores. Core schema support must be evaluated separately from client UI behavior.
-- sing-box 1.14.5 does not define a VLESS `encryption` outbound field and does not provide XHTTP in its documented V2Ray transport set. Non-`none` VLESS encryption and XHTTP must therefore remain unsupported for that sing-box version.
-- Mihomo 1.19.34 supports XHTTP `mode: auto`; that mode must not be rejected merely because another core uses a different set of modes.
+## Compatibility and validation
 
-## Required tests for each decoder
+- v2rayN and Throne are useful references for share-link aliases, VMess parsing, and user-facing import diagnostics.
+- Native core validation is separate from importer parsing. A source field should be marked compatible with a core only after the generated configuration is accepted by the relevant core version.
+- Unsupported meaningful settings must produce a warning instead of being silently discarded.
+- Diagnostics must remain secret-safe.
 
-- Minimal valid fixture for every supported protocol.
-- Full fixture with every supported optional field populated.
-- Missing required credentials, server, or port.
-- Invalid types (string where object/array is required, malformed booleans, invalid ports).
-- Unknown protocol and unknown transport.
-- Unsupported meaningful fields trigger a warning and are not silently lost.
-- Conflicting aliases and duplicate fields are rejected or reported deterministically.
-- Secret redaction in debug output, errors, warnings, and CLI summaries.
-- Duplicate node detection remains stable across equivalent source formats.
-- Each normalized node is evaluated independently against all three core adapters.
-- Generated configs are valid JSON and native validation fixtures are added only after the relevant core version accepts them.
+## Test expectations
 
-## Reference links
-
-- [v2rayN formatter sources](https://github.com/2dust/v2rayN/tree/master/v2rayN/ServiceLib/Handler/Fmt)
-- [v2rayN profile documentation](https://github.com/2dust/v2rayN)
-- [Throne import diagnostics](https://github.com/throneproj/Throne/blob/dev/include/configs/ParseDiagnostics.h)
-- [Throne import report](https://github.com/throneproj/Throne/blob/dev/include/configs/sub/ImportReport.hpp)
-- [sing-box outbound configuration](https://github.com/SagerNet/sing-box/blob/v1.14.5/docs/configuration/outbound/)
-- [Mihomo proxy configuration](https://wiki.metacubex.one/en/config/proxies/)
+For each supported decoder, test minimal and fully populated valid fixtures, missing required values, malformed types, unknown protocols/transports, unsupported meaningful fields, conflicting aliases, secret redaction, duplicate detection, and per-core compatibility. Use synthetic fixtures; do not commit live credentials, subscriptions, or copied personal profiles.
