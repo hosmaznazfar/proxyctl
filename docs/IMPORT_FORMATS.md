@@ -11,8 +11,10 @@ This page describes the formats currently documented for the public `proxyctl im
 | sing-box JSON (`.json`) | A configuration containing `outbounds[]` | Supported for recognized proxy outbound types |
 | Xray JSON (`.json`) | A configuration containing `outbounds[]` and recognized protocol settings | Supported for recognized proxy outbound protocols |
 | Mihomo / Clash YAML (`.yaml`, `.yml`) | A configuration containing `proxies:` | Supported for recognized proxy entries |
-| OpenVPN profile (`.ovpn`) | OpenVPN client profile using the `.ovpn` extension | Supported by the separate `proxy-importers` library's `ovpn` feature; not supported by the current documented Proxyctl CLI import contract |
-| Application-specific formats (for example `.npvs`, `.npvt`, `.hat`, `.ehi`, `.hc`, `.tls`, `.dark`, or `.ziv`) | App-specific profile or archive | Not documented as supported by the current public Proxyctl CLI importer |
+| OpenVPN profile (`.ovpn`) | OpenVPN client profile | Integrated through the shared library's `ovpn` feature; broader real-world fixture and core validation remains |
+| WireGuard / AmneziaWG (`.conf`) | Standard configuration | Integrated through shared importer features; WGTunnel encrypted app bundles are not supported |
+| NapsternetV (`.nvpm`, `.nvpt`, `.npvs`, `.npvt`) | App-specific profile/container | Common `.nvpm` / `.nvpt` cases have broad practical coverage; `.npvs` / `.npvt` retain generation- and unlock-specific limitations |
+| Other mobile formats (`.hat`, `.ehi`, `.hc`, `.tls`, `.dark`, `.ziv`) | App-specific profile/archive | Selected cleartext or unlocked variants are implemented; coverage is partial and format-specific |
 
 File extensions are hints, not proof of format. The importer should identify structured content from its contents; renaming an unsupported file does not convert it into a supported format.
 
@@ -57,9 +59,11 @@ A batch import must handle each record independently:
 
 ## Library versus CLI support
 
-The separate [proxy-importers library](https://github.com/hosmaznazfar/proxy-importers) exposes a feature-selectable Rust API. Its current facade features include share links, sing-box JSON, Xray JSON, SIP008 JSON, Mihomo/Clash YAML, and OpenVPN `.ovpn` profiles. That library capability must not be read as proof that every format is already wired into the Proxyctl CLI.
+The separate [proxy-importers library](https://github.com/hosmaznazfar/proxy-importers) exposes the feature-selectable Rust API used by Proxyctl. Proxyctl's import service delegates to this library's registry; format support is controlled by features enabled in the consuming build. This integration is complete, while individual format compatibility remains subject to the limitations documented here.
 
-The current public Proxyctl CLI contract above does not claim support for application-specific formats such as NPVS/NPVT, HTTP Injector, HTTP Custom, TLS Tunnel, Dark Tunnel, or ZIVPN. Add those formats to this table only after their importer implementation, tests, and CLI integration are present in the public source.
+The importer-library integration is complete in the current Proxyctl source: the import service delegates to the shared registry and maps its structured report into Proxyctl's import result. Format-level coverage is not uniform: selected mobile variants are implemented, while protected/encrypted generations and some app-specific settings remain partial. In the user's real-world test set, approximately 95% of tested importer files imported successfully; this is an observed result for that sample, not a universal compatibility guarantee.
+
+Known follow-up areas include NPVS/NPVT generation and unlock variants, broader end-to-end .ovpn validation, and individual files in the remaining failure set. For NapsternetV, NPVS creator-passphrase paths and a documented legacy NPVT container have implementations, but this does not establish support for every generation, key method, or genuine device-produced export. See the library's [format status](https://github.com/hosmaznazfar/proxy-importers/blob/main/docs/FORMAT_STATUS.md) for precise limitations.
 
 ## Compatibility and validation
 
