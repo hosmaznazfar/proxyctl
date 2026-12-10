@@ -29,13 +29,17 @@ Only enabled format crates are included in the consuming binary. The facade uses
 
 Importers return one `ImportReport`. A single `ImportWarning` record supplies both normal and developer presentation. It carries typed source, category, severity, safe user-facing message, optional redacted developer detail, source location and importer ID. Importer/security findings and Proxyctl's core-compatibility findings are merged into the same report contract. Developer detail must never contain secret values.
 
-## Local dependency caveat
+## Repository and dependency arrangement
 
-During extraction, Proxyctl's manifest points to `../proxy-importers/crates/proxy-import`. This is a local development dependency only. The importer repository is private and its current changes remain uncommitted and unpushed. A pinned Git dependency is the intended distributable configuration; the local path dependency remains in place for validation until Git authentication can be configured for this environment. No commit or push was performed by this work.
+The importer workspace is maintained separately at [hosmaznazfar/proxy-importers](https://github.com/hosmaznazfar/proxy-importers). Proxyctl currently consumes it through the sibling path dependency `../proxy-importers/crates/proxy-import`, which is convenient for coordinated local development and requires both repositories to be checked out side by side. This is a build-time Rust dependency, not a separate runtime service.
+
+The source integration is complete: Proxyctl's import service constructs the shared `ImportInput`, calls the shared registry, and translates the returned document/report into Proxyctl's persistence and CLI behavior. Parser ownership remains in the importer workspace; do not reintroduce duplicate format parsers in Proxyctl. The repositories are versioned and maintained independently.
 
 ## Enabled importer families
 
-The default `import-default` feature now enables share links, sing-box, Xray, SIP008, Mihomo, OpenVPN, WireGuard, AmneziaWG and the bounded mobile cleartext importer. The corresponding individual features remain available for minimal builds. Mobile extension recognition does not imply support for every encrypted app export; NapsternetV creator-passphrase NPVS Gen-1/Gen-2 are supported, while AppKey/recipient-key and other mobile formats remain partial. Proxyctl prompts for the recognized NPVS creator password without echoing it or placing it in command arguments. Consult the importer workspace `docs/FORMAT_STATUS.md` for exact generation-level support.
+The default `import-default` feature enables share links, sing-box, Xray, SIP008, Mihomo, OpenVPN, WireGuard, AmneziaWG and the bounded mobile importer families. Individual features remain available for minimal builds. Mobile extension recognition does not imply support for every encrypted export: NPVS creator-passphrase paths and a documented legacy NPVT container are implemented, while other NPVS unlock methods, newer subscription framing, protected/device-bound exports and some app-specific settings remain partial or unsupported. Proxyctl prompts for recognized NPVS creator passwords without echoing them or placing them in command arguments. Consult the importer workspace `docs/FORMAT_STATUS.md` for exact generation-level support.
+
+Real-world compatibility is being hardened against the user's v2rayN and Throne test set. Approximately 95% of tested importer files succeeded in that sample. Remaining work is focused on NPVS/NPVT edge cases, broader real-world .ovpn verification, and individual failing fixtures—not on redesigning the library integration.
 
 ## Profile-level persistence boundary
 
