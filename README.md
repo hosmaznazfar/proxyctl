@@ -22,19 +22,23 @@ The current Proxyctl CLI import documentation covers these inputs:
 
 | File or input | Supported content |
 |---|---|
-| Plain text (`.txt` or another text filename) | One supported proxy URI per line |
-| Base64 text subscription | Decodes when the result clearly matches a supported URL list, JSON profile, or Mihomo YAML profile |
+| Plain text (`.txt` or another text filename) | Supported proxy URI records; partial success is reported per entry |
+| Base64 text subscription | Decodes recognized URL lists and supported encoded profile payloads |
 | sing-box JSON (`.json`) | Recognized proxy entries in `outbounds[]` |
 | Xray JSON (`.json`) | Recognized proxy entries in `outbounds[]` |
+| SIP008 JSON | Recognized Shadowsocks entries |
 | Mihomo / Clash YAML (`.yaml`, `.yml`) | Recognized proxy entries in `proxies[]` |
+| OpenVPN (`.ovpn`) | Imported through the shared OpenVPN feature, with conversion limits and warnings |
+| WireGuard / AmneziaWG (`.conf`) | Supported standard configuration forms |
+| Selected mobile formats | Supported cleartext/unlocked variants; see the detailed format matrix for exact limits |
 
-The documented share-link schemes are **VLESS, VMess, Trojan, Shadowsocks SIP002, and Hysteria2**.
+The shared importer recognizes a wider set of common client URI schemes and aliases, including VLESS, VMess, Trojan, Shadowsocks, Hysteria/Hysteria2, TUIC, AnyTLS, SOCKS, HTTP/HTTPS, WireGuard, Naive, SSH, Mieru, Snell and ShadowTLS. Recognition and preservation do not guarantee that every target core can run every protocol; generic imports carry compatibility warnings.
 
 A configuration may contain more than proxy endpoints. Routing rules, DNS policy, inbounds, listeners, groups, and other profile-level settings are not automatically converted into standalone nodes. A parsed node may also be incompatible with a particular proxy core; parsing and per-core compatibility are separate checks.
 
-The separate [proxy-importers Rust library](https://github.com/hosmaznazfar/proxy-importers) includes an OpenVPN profile importer for `.ovpn` files, enabled by its `ovpn` feature. This library support is separate from the current Proxyctl CLI import contract; the CLI does not currently advertise `.ovpn` file import.
+Proxyctl's import service delegates to the shared [proxy-importers Rust library](https://github.com/hosmaznazfar/proxy-importers); importer integration is complete and parser implementations live in that separate workspace. Selected mobile formats—including common `.nvpm`, `.nvpt`, and `.hc` cases—are covered, but encrypted/protected generations and some app-specific settings remain partial or unsupported. Approximately 95% of the importer files in the user's real-world test set imported successfully. This observed sample result is not a universal compatibility guarantee. NPVS/NPVT variants, broader real-world `.ovpn` verification, and individual failing files remain compatibility-hardening work.
 
-Application-specific formats such as NPVS/NPVT, HTTP Injector (`.ehi`), HTTP Custom (`.hc`), TLS Tunnel (`.tls`), Dark Tunnel (`.dark`), and ZIVPN (`.ziv`) are not claimed as supported by the current public Proxyctl CLI importer. Check the [detailed format matrix](docs/IMPORT_FORMATS.md) for the boundary between CLI and library support.
+Check the [detailed format matrix](docs/IMPORT_FORMATS.md) and the library's [generation-level status](https://github.com/hosmaznazfar/proxy-importers/blob/main/docs/FORMAT_STATUS.md) for exact boundaries.
 
 ## Get started
 
