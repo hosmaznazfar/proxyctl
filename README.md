@@ -114,4 +114,4 @@ Node management, core installation, benchmarking, reporting, history, pruning, s
 
 ## License
 
-See the repository's license files and package metadata for current licensing information.
+This public repository revision does not currently include a license file or declare a package license. Until the maintainer publishes one, do not assume the code is available for reuse or redistribution.
