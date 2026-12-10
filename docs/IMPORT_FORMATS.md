@@ -11,7 +11,7 @@ This page describes the formats currently documented for the public `proxyctl im
 | sing-box JSON (`.json`) | A configuration containing `outbounds[]` | Supported for recognized proxy outbound types |
 | Xray JSON (`.json`) | A configuration containing `outbounds[]` and recognized protocol settings | Supported for recognized proxy outbound protocols |
 | Mihomo / Clash YAML (`.yaml`, `.yml`) | A configuration containing `proxies:` | Supported for recognized proxy entries |
-| OpenVPN profile (`.ovpn`) | OpenVPN client profile | Supported by the separate `proxy-importers` library's `ovpn` feature; not listed as supported by the current Proxyctl CLI import contract |
+| OpenVPN profile (`.ovpn`) | OpenVPN client profile using the `.ovpn` extension | Supported by the separate `proxy-importers` library's `ovpn` feature; not supported by the current documented Proxyctl CLI import contract |
 | Application-specific formats (for example `.npvs`, `.npvt`, `.hat`, `.ehi`, `.hc`, `.tls`, `.dark`, or `.ziv`) | App-specific profile or archive | Not documented as supported by the current public Proxyctl CLI importer |
 
 File extensions are hints, not proof of format. The importer should identify structured content from its contents; renaming an unsupported file does not convert it into a supported format.
