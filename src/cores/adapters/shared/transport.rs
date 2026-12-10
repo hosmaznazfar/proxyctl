@@ -40,6 +40,22 @@ pub(crate) fn normalize_transport(node: &ProxyNode) -> Result<Transport, String>
     ) {
         return Err("transport type is not supported by this adapter batch".into());
     }
+    let tcp_http_header = match node.option("headerType") {
+        None => false,
+        Some(value) => {
+            let header_type = value
+                .as_str()
+                .ok_or_else(|| "TCP headerType must be a string".to_owned())?;
+            match header_type.to_ascii_lowercase().as_str() {
+                "none" => false,
+                "http" if matches!(&kind, TransportKind::Tcp) => true,
+                "http" => {
+                    return Err("HTTP header camouflage is only valid for TCP transport".into());
+                }
+                _ => return Err("TCP headerType must be none or http".into()),
+            }
+        }
+    };
 
     if matches!(&kind, TransportKind::Http2)
         && !matches!(node.protocol, Protocol::Vless | Protocol::Vmess)
@@ -75,6 +91,10 @@ pub(crate) fn normalize_transport(node: &ProxyNode) -> Result<Transport, String>
         authority = authority_values.first().map(|value| (*value).to_owned());
     } else if matches!(&kind, TransportKind::XHttp | TransportKind::HttpUpgrade) {
         host = source_host.map(str::to_owned);
+    } else if matches!(&kind, TransportKind::Tcp) && tcp_http_header {
+        if let Some(host) = source_host {
+            headers.insert("Host".to_owned(), host.to_owned());
+        }
     } else if matches!(&kind, TransportKind::Http2)
         && let Some(host) = source_host
     {
@@ -292,6 +312,7 @@ pub(crate) fn normalize_transport(node: &ProxyNode) -> Result<Transport, String>
         return Err("HTTP Upgrade host and Host header were both supplied".into());
     }
     if matches!(&kind, TransportKind::Tcp)
+        && !tcp_http_header
         && (path.is_some() || !headers.is_empty() || !hosts.is_empty())
     {
         return Err("path or host/header was supplied for TCP transport".into());
@@ -299,7 +320,8 @@ pub(crate) fn normalize_transport(node: &ProxyNode) -> Result<Transport, String>
     if !matches!(
         &kind,
         TransportKind::WebSocket | TransportKind::HttpUpgrade | TransportKind::XHttp
-    ) && !headers.is_empty()
+    ) && !(matches!(&kind, TransportKind::Tcp) && tcp_http_header)
+        && !headers.is_empty()
     {
         return Err("HTTP headers are only mapped for WebSocket in this adapter batch".into());
     }

@@ -20,7 +20,7 @@ This document is the current status summary. Historical design notes remain in t
 
 The importer also reports known non-standalone gaps with fixed safe reasons: standalone ShadowTLS chains, AmneziaWG, DNSTT/VayDNS/MasterDNS, OpenConnect, Tailscale, ZeroTier and EasyTier. These require chain/detour representation, a separate VPN client, custom core integration or overlay lifecycle state; they are not silently flattened into ProxyNode. Full native sing-box/Xray/Mihomo profile preservation (routing, DNS, inbounds, groups, rules and providers) remains a separate product capability.
 
-SIP008 plugin strings are preserved for per-core validation, Mihomo merge-sequence precedence and explicit overrides have regression coverage, and import resources are bounded: files/JSON to 8 MiB, JSON to 10,000 outbounds, YAML to 2 MiB/10,000 proxies/100,000 expanded nodes/64 nesting levels.
+SIP008 plugin strings are preserved for per-core validation, Mihomo merge-sequence precedence and explicit overrides have regression coverage, and import resources are bounded: files/JSON to 32 MiB, JSON to 10,000 outbounds, YAML to 2 MiB/10,000 proxies/100,000 expanded nodes/64 nesting levels.
 
 ## Remaining work before TUN host testing
 

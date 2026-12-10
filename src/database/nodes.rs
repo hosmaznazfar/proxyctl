@@ -10,10 +10,12 @@ use redb::{Database as RedbDatabase, ReadableDatabase, ReadableTable, TableDefin
 use serde::{Deserialize, Serialize};
 
 use crate::domain::{BenchmarkRun, BenchmarkRunStatus, BenchmarkSample, ProxyNode};
+use proxy_import::model::{ImportSource, ImportedProfile};
 
-const SCHEMA_VERSION: u64 = 3;
+const SCHEMA_VERSION: u64 = 4;
 pub(super) const METADATA: TableDefinition<&str, u64> = TableDefinition::new("metadata");
 pub(super) const NODES: TableDefinition<u64, &[u8]> = TableDefinition::new("nodes");
+const IMPORTED_PROFILES: TableDefinition<u64, &[u8]> = TableDefinition::new("imported_profiles");
 const NODE_FINGERPRINTS: TableDefinition<&str, u64> = TableDefinition::new("node_fingerprints");
 pub(super) const BENCHMARK_RUNS: TableDefinition<u64, &[u8]> =
     TableDefinition::new("benchmark_runs");
@@ -63,6 +65,15 @@ pub enum AddNodeOutcome {
 /// A short-lived database handle. Drop it when the command's database work is complete.
 pub struct NodeDatabase {
     pub(super) inner: RedbDatabase,
+}
+
+/// A profile-level source archive retained independently from normalized nodes.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct StoredImportProfile {
+    pub id: u64,
+    pub created_at: u64,
+    pub source: Option<ImportSource>,
+    pub profile: ImportedProfile,
 }
 
 impl NodeDatabase {
@@ -141,9 +152,19 @@ impl NodeDatabase {
             } else if metadata.get("next_active_order")?.is_none() {
                 metadata.insert("next_active_order", &1)?;
             }
+            // Version 4 introduces an independent archive for profile-level import metadata.
+            if version < 4 {
+                if metadata.get("next_import_profile_id")?.is_none() {
+                    metadata.insert("next_import_profile_id", &1)?;
+                }
+                metadata.insert("schema_version", &4)?;
+            } else if metadata.get("next_import_profile_id")?.is_none() {
+                metadata.insert("next_import_profile_id", &1)?;
+            }
         }
         {
             let _ = write_txn.open_table(NODES)?;
+            let _ = write_txn.open_table(IMPORTED_PROFILES)?;
             let _ = write_txn.open_table(NODE_FINGERPRINTS)?;
             let _ = write_txn.open_table(BENCHMARK_RUNS)?;
             let _ = write_txn.open_table(BENCHMARK_SAMPLES)?;
@@ -207,6 +228,65 @@ impl NodeDatabase {
         Ok(AddNodeOutcome::Added(id))
     }
 
+    /// Store the source profile metadata without mixing it into normalized node records.
+    pub fn store_import_profile(
+        &self,
+        source: Option<ImportSource>,
+        profile: &ImportedProfile,
+    ) -> anyhow::Result<u64> {
+        let write_txn = self.inner.begin_write()?;
+        let id = {
+            let mut metadata = write_txn.open_table(METADATA)?;
+            let id = metadata
+                .get("next_import_profile_id")?
+                .map(|v| v.value())
+                .unwrap_or(1);
+            let next = id
+                .checked_add(1)
+                .context("import-profile ID space is exhausted")?;
+            metadata.insert("next_import_profile_id", &next)?;
+            id
+        };
+        let record = StoredImportProfile {
+            id,
+            created_at: unix_timestamp(),
+            source,
+            profile: profile.clone(),
+        };
+        let encoded = serde_json::to_vec(&record)?;
+        write_txn
+            .open_table(IMPORTED_PROFILES)?
+            .insert(id, encoded.as_slice())?;
+        write_txn.commit()?;
+        Ok(id)
+    }
+
+    /// List retained profile-level imports in insertion order.
+    pub fn list_import_profiles(&self) -> anyhow::Result<Vec<StoredImportProfile>> {
+        let read_txn = self.inner.begin_read()?;
+        let table = read_txn.open_table(IMPORTED_PROFILES)?;
+        table
+            .iter()?
+            .map(|entry| {
+                let (key, value) = entry?;
+                let record: StoredImportProfile = serde_json::from_slice(value.value())?;
+                debug_assert_eq!(record.id, key.value());
+                Ok(record)
+            })
+            .collect()
+    }
+
+    /// Permanently remove one archived import profile, without affecting imported nodes.
+    pub fn delete_import_profile(&self, id: u64) -> anyhow::Result<bool> {
+        let write_txn = self.inner.begin_write()?;
+        let removed = write_txn
+            .open_table(IMPORTED_PROFILES)?
+            .remove(id)?
+            .is_some();
+        write_txn.commit()?;
+        Ok(removed)
+    }
+
     pub fn get_node(&self, id: u64) -> anyhow::Result<Option<NodeRecord>> {
         let read_txn = self.inner.begin_read()?;
         let nodes = read_txn.open_table(NODES)?;
@@ -248,6 +328,24 @@ impl NodeDatabase {
     pub fn purge_deleted_nodes(
         &self,
         deleted_before: u64,
+        apply: bool,
+    ) -> anyhow::Result<PurgeSummary> {
+        self.purge_deleted_nodes_matching(deleted_before, None, apply)
+    }
+
+    /// Permanently remove only the supplied soft-deleted persistent IDs.
+    pub fn purge_deleted_node_ids(
+        &self,
+        ids: &BTreeSet<u64>,
+        apply: bool,
+    ) -> anyhow::Result<PurgeSummary> {
+        self.purge_deleted_nodes_matching(u64::MAX, Some(ids), apply)
+    }
+
+    fn purge_deleted_nodes_matching(
+        &self,
+        deleted_before: u64,
+        selected_ids: Option<&BTreeSet<u64>>,
         apply: bool,
     ) -> anyhow::Result<PurgeSummary> {
         let write_txn = self.inner.begin_write()?;
@@ -298,6 +396,7 @@ impl NodeDatabase {
                 record
                     .deleted_at
                     .is_some_and(|deleted_at| deleted_at <= deleted_before)
+                    && selected_ids.is_none_or(|ids| ids.contains(&record.id))
             })
             .collect::<Vec<_>>();
         let selected_ids = selected
@@ -495,6 +594,48 @@ mod tests {
     use super::*;
 
     #[test]
+    fn import_profile_archive_persists_profile_and_provenance_across_reopen() {
+        use proxy_import::model::{ImportSource, ImportedProfile, ProfileSection};
+        use serde_json::Value;
+
+        let directory = tempdir().unwrap();
+        let path = directory.path().join("proxyctl.redb");
+        let profile = ImportedProfile {
+            name: Some("fixture-profile".into()),
+            format: "mihomo".into(),
+            format_version: Some("1".into()),
+            sections: BTreeMap::from([(
+                "dns".into(),
+                ProfileSection {
+                    fields: BTreeMap::from([("mode".into(), Value::String("fake-ip".into()))]),
+                },
+            )]),
+        };
+        let source = Some(ImportSource {
+            importer_id: "fixture-importer".into(),
+            format: "mihomo".into(),
+            format_version: Some("1".into()),
+            display_name: Some("fixture.yaml".into()),
+        });
+        let id = NodeDatabase::open(&path)
+            .unwrap()
+            .store_import_profile(source.clone(), &profile)
+            .unwrap();
+        assert_eq!(id, 1);
+        let records = NodeDatabase::open(&path)
+            .unwrap()
+            .list_import_profiles()
+            .unwrap();
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].profile, profile);
+        assert_eq!(records[0].source, source);
+        let database = NodeDatabase::open(&path).unwrap();
+        assert!(database.delete_import_profile(id).unwrap());
+        assert!(!database.delete_import_profile(id).unwrap());
+        assert!(database.list_import_profiles().unwrap().is_empty());
+    }
+
+    #[test]
     fn adds_and_deduplicates_nodes() {
         let directory = tempdir().unwrap();
         let database = NodeDatabase::open(directory.path().join("proxyctl.redb")).unwrap();
@@ -564,6 +705,29 @@ mod tests {
         assert_eq!(
             database.add_node(&sample_node()).unwrap(),
             AddNodeOutcome::Added(3)
+        );
+    }
+
+    #[test]
+    fn targeted_permanent_purge_leaves_unselected_deleted_nodes_intact() {
+        let directory = tempdir().unwrap();
+        let database = NodeDatabase::open(directory.path().join("proxyctl.redb")).unwrap();
+        database.add_node(&sample_node()).unwrap();
+        let second = parse_proxy_url("vless://uuid@second.example:443").unwrap();
+        database.add_node(&second).unwrap();
+        database.soft_delete(1).unwrap();
+        database.soft_delete(2).unwrap();
+
+        let selected = BTreeSet::from([1]);
+        let summary = database.purge_deleted_node_ids(&selected, true).unwrap();
+        assert_eq!(summary.eligible_nodes, 1);
+        assert_eq!(summary.purged_nodes, 1);
+        assert!(database.get_node(1).unwrap().is_none());
+        assert!(
+            database
+                .get_node(2)
+                .unwrap()
+                .is_some_and(|node| node.is_deleted())
         );
     }
 

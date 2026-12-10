@@ -16,16 +16,18 @@ pub enum PruneScope {
     Core(CoreId),
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct PruneOptions {
     pub scope: PruneScope,
     pub apply: bool,
+    pub protected_node_ids: Vec<u64>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PruneDecision {
     Candidate,
     Reachable,
+    Protected,
     InsufficientEvidence,
     NoCompatibleCore,
 }
@@ -69,7 +71,13 @@ pub fn prune_nodes(path: &Path, options: PruneOptions) -> anyhow::Result<PruneRe
     let mut results = nodes
         .into_iter()
         .map(|node| {
-            let evaluation = evaluate_node(&node, &cores, &runs, &samples);
+            let evaluation = evaluate_node_with_protection(
+                &node,
+                &cores,
+                &runs,
+                &samples,
+                &options.protected_node_ids,
+            );
             NodePruneResult {
                 node,
                 decision: evaluation.0,
@@ -92,6 +100,23 @@ pub fn prune_nodes(path: &Path, options: PruneOptions) -> anyhow::Result<PruneRe
         results,
         applied: options.apply,
     })
+}
+
+fn evaluate_node_with_protection(
+    node: &NodeRecord,
+    cores: &[CoreId],
+    runs: &[BenchmarkRun],
+    samples: &[BenchmarkSample],
+    protected_node_ids: &[u64],
+) -> (PruneDecision, String) {
+    if protected_node_ids.contains(&node.id) {
+        (
+            PruneDecision::Protected,
+            "currently active Proxyctl node is protected from pruning".to_owned(),
+        )
+    } else {
+        evaluate_node(node, cores, runs, samples)
+    }
 }
 
 fn evaluate_node(
@@ -436,6 +461,14 @@ mod tests {
             evaluate_core(1, CoreId::SingBox, &runs, &samples),
             CoreConnectivity::Unreachable
         ));
+    }
+
+    #[test]
+    fn protected_active_node_is_never_a_prune_candidate_even_without_benchmark_evidence() {
+        let node = node();
+        let result = evaluate_node_with_protection(&node, &CoreId::ALL, &[], &[], &[node.id]);
+        assert_eq!(result.0, PruneDecision::Protected);
+        assert!(result.1.contains("protected"));
     }
 
     #[test]

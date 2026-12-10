@@ -207,6 +207,16 @@ mod tests {
     }
 
     #[test]
+    fn profiles_command_accepts_listing_selection_and_delete() {
+        assert!(Cli::try_parse_from(["proxyctl", "profiles"]).is_ok());
+        assert!(Cli::try_parse_from(["proxyctl", "profiles", "4"]).is_ok());
+        assert!(Cli::try_parse_from(["proxyctl", "profiles", "bad"]).is_err());
+        assert!(Cli::try_parse_from(["proxyctl", "profiles", "--delete", "4"]).is_ok());
+        assert!(Cli::try_parse_from(["proxyctl", "profiles", "--delete", "bad"]).is_err());
+        assert!(Cli::try_parse_from(["proxyctl", "profiles", "4", "--delete", "5"]).is_err());
+    }
+
+    #[test]
     fn list_command_accepts_metric_sorting_and_optional_core() {
         assert!(Cli::try_parse_from(["proxyctl", "list", "--sort", "ping"]).is_ok());
         assert!(
@@ -291,6 +301,14 @@ mod tests {
         assert!(Cli::try_parse_from(["proxyctl", "report", "--details"]).is_ok());
         assert!(Cli::try_parse_from(["proxyctl", "report", "--core", "xray"]).is_err());
         assert!(Cli::try_parse_from(["proxyctl", "report", "--history", "--compare"]).is_err());
+    }
+
+    #[test]
+    fn machine_readable_list_and_persistent_id_retirement_are_available() {
+        assert!(Cli::try_parse_from(["proxyctl", "list", "--json"]).is_ok());
+        assert!(Cli::try_parse_from(["proxyctl", "list", "--json", "--sort", "ping"]).is_ok());
+        assert!(Cli::try_parse_from(["proxyctl", "nodes", "retire", "--id", "41", "42"]).is_ok());
+        assert!(Cli::try_parse_from(["proxyctl", "nodes", "retire"]).is_err());
     }
 
     #[test]
@@ -458,8 +476,9 @@ mod tests {
 
     #[test]
     fn node_purge_requires_explicit_deleted_scope_and_supports_preview_or_apply() {
-        assert!(Cli::try_parse_from(["proxyctl", "nodes", "purge"]).is_err());
+        assert!(Cli::try_parse_from(["proxyctl", "nodes", "purge"]).is_ok()); // handler requires an explicit scope
         assert!(Cli::try_parse_from(["proxyctl", "nodes", "purge", "--deleted"]).is_ok());
+        assert!(Cli::try_parse_from(["proxyctl", "nodes", "purge", "--id", "41", "42"]).is_ok());
         assert!(
             Cli::try_parse_from([
                 "proxyctl",

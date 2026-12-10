@@ -47,9 +47,6 @@ pub(super) fn execute_latency_batch(
             let (sender, receiver) = mpsc::channel();
             thread::scope(|scope| {
                 for (local_index, entry) in chunk.iter().enumerate() {
-                    if succeeded[offset + local_index] {
-                        continue;
-                    }
                     let sender = sender.clone();
                     scope.spawn(move || {
                         let result = BenchmarkHttpClient::new_with_timeout_and_curl(
@@ -64,11 +61,7 @@ pub(super) fn execute_latency_batch(
                     });
                 }
                 drop(sender);
-                let expected = chunk
-                    .iter()
-                    .enumerate()
-                    .filter(|(local, _)| !succeeded[offset + *local])
-                    .count();
+                let expected = chunk.len();
                 let mut received = 0;
                 let mut stopped = false;
                 while received < expected {
@@ -155,7 +148,6 @@ pub(super) fn execute_tcp_ping_batch(
     display_numbers: &BTreeMap<u64, usize>,
     concurrency: usize,
 ) -> anyhow::Result<()> {
-    let mut succeeded = std::collections::BTreeSet::new();
     for sample_index in 1..=SAMPLES_PER_METRIC {
         if CANCELLED.load(Ordering::Relaxed) {
             break;
@@ -164,9 +156,6 @@ pub(super) fn execute_tcp_ping_batch(
             let batch_samples = thread::scope(|scope| {
                 let (sender, receiver) = mpsc::channel();
                 for record in chunk {
-                    if succeeded.contains(&record.id) {
-                        continue;
-                    }
                     let sender = sender.clone();
                     scope.spawn(move || {
                         let result =
@@ -175,10 +164,7 @@ pub(super) fn execute_tcp_ping_batch(
                     });
                 }
                 drop(sender);
-                let expected = chunk
-                    .iter()
-                    .filter(|record| !succeeded.contains(&record.id))
-                    .count();
+                let expected = chunk.len();
                 let mut batch_samples = Vec::with_capacity(expected);
                 for _ in 0..expected {
                     if let Ok((node_id, result)) = receiver.recv() {
@@ -195,7 +181,6 @@ pub(super) fn execute_tcp_ping_batch(
                         let sample = match result {
                             Ok(measurement) => {
                                 println!("{label}: {:.2} ms", measurement.value);
-                                succeeded.insert(node_id);
                                 successful_sample(
                                     &context,
                                     BenchmarkMetric::TcpPing,

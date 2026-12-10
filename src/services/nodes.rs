@@ -1,291 +1,14 @@
 //! Node-management use cases.
 
-use std::{io::Read, path::Path};
+use std::path::Path;
 
-use anyhow::{Context, bail};
+use anyhow::Context;
 
-const MAX_IMPORT_FILE_BYTES: usize = 8 * 1024 * 1024;
+use crate::database::{NodeDatabase, NodeRecord};
 
-use crate::{
-    database::{AddNodeOutcome, NodeDatabase, NodeRecord},
-    parser::{ParseError, parse_proxy_url},
-};
-
-#[derive(Debug, Default)]
-pub struct ImportSummary {
-    pub added: usize,
-    pub duplicates: usize,
-    pub invalid: usize,
-    pub failures: Vec<ImportFailure>,
-    pub warnings: Vec<ImportLineWarning>,
-}
-
-#[derive(Debug)]
-pub struct ImportLineWarning {
-    pub location: String,
-    pub warning: super::import_warnings::ImportWarning,
-}
-
-#[derive(Debug)]
-pub struct ImportFailure {
-    pub line_number: usize,
-    pub reason: String,
-}
-
-pub fn add_url(database_path: &Path, input: &str) -> anyhow::Result<AddNodeOutcome> {
-    let node = parse_proxy_url(input)?;
-    let database = NodeDatabase::open(database_path)?;
-    database.add_node(&node)
-}
-
-/// Import URL lists or supported structured JSON profiles without modifying the source file.
-pub fn import_file(database_path: &Path, source_path: &Path) -> anyhow::Result<ImportSummary> {
-    let file = std::fs::File::open(source_path)
-        .with_context(|| format!("could not read import file {}", source_path.display()))?;
-    let mut content = String::new();
-    file.take(MAX_IMPORT_FILE_BYTES as u64 + 1)
-        .read_to_string(&mut content)
-        .with_context(|| format!("could not read import file {}", source_path.display()))?;
-    if content.len() > MAX_IMPORT_FILE_BYTES {
-        bail!("import file exceeds the 8 MiB size limit");
-    }
-    let content = decode_subscription_text(&content);
-    let content = content.strip_prefix('\u{feff}').unwrap_or(&content);
-    let database = NodeDatabase::open(database_path)?;
-    let mut summary = ImportSummary::default();
-
-    if content.trim_start().starts_with('{') || content.trim_start().starts_with('[') {
-        match crate::parser::structured::parse_profile_detailed(content) {
-            Ok(profile) => {
-                for skipped in profile.skipped {
-                    summary.invalid += 1;
-                    summary.failures.push(ImportFailure {
-                        line_number: skipped.index,
-                        reason: skipped.reason.into(),
-                    });
-                }
-                for (entry_index, node) in profile.nodes.into_iter().enumerate() {
-                    summary.warnings.extend(
-                        super::import_warnings::analyze(&node)
-                            .into_iter()
-                            .map(|warning| ImportLineWarning {
-                                location: format!("profile node #{}", entry_index + 1),
-                                warning,
-                            }),
-                    );
-                    match database.add_node(&node)? {
-                        AddNodeOutcome::Added(_) => summary.added += 1,
-                        AddNodeOutcome::Duplicate(_) => summary.duplicates += 1,
-                    }
-                }
-                if summary.added + summary.duplicates == 0 && summary.invalid == 0 {
-                    summary.invalid = 1;
-                    summary.failures.push(ImportFailure {
-                        line_number: 1,
-                        reason: "profile contains no outbound entries".into(),
-                    });
-                }
-            }
-            Err(error) => {
-                summary.invalid = 1;
-                let reason = match error {
-                    crate::parser::structured::ProfileError::ResourceLimitExceeded => {
-                        "structured profile exceeds importer resource limits"
-                    }
-                    _ => "structured profile could not be parsed",
-                };
-                summary.failures.push(ImportFailure {
-                    line_number: 1,
-                    reason: reason.into(),
-                });
-            }
-        }
-        return Ok(summary);
-    }
-
-    if looks_like_openvpn_profile(content) {
-        match crate::parser::openvpn::parse_profile(content) {
-            Ok(nodes) => {
-                for (entry_index, node) in nodes.into_iter().enumerate() {
-                    summary.warnings.extend(
-                        super::import_warnings::analyze(&node)
-                            .into_iter()
-                            .map(|warning| ImportLineWarning {
-                                location: format!("profile node #{}", entry_index + 1),
-                                warning,
-                            }),
-                    );
-                    match database.add_node(&node)? {
-                        AddNodeOutcome::Added(_) => summary.added += 1,
-                        AddNodeOutcome::Duplicate(_) => summary.duplicates += 1,
-                    }
-                }
-            }
-            Err(reason) => {
-                summary.invalid = 1;
-                summary.failures.push(ImportFailure {
-                    line_number: 1,
-                    reason: reason.into(),
-                });
-            }
-        }
-        return Ok(summary);
-    }
-
-    if looks_like_mihomo_yaml(content) {
-        match crate::parser::mihomo::parse_profile_detailed(content) {
-            Ok(profile) => {
-                for skipped in profile.skipped {
-                    summary.invalid += 1;
-                    summary.failures.push(ImportFailure {
-                        line_number: skipped.index,
-                        reason: skipped.reason.into(),
-                    });
-                }
-                for (entry_index, node) in profile.nodes.into_iter().enumerate() {
-                    summary.warnings.extend(
-                        super::import_warnings::analyze(&node)
-                            .into_iter()
-                            .map(|warning| ImportLineWarning {
-                                location: format!("profile node #{}", entry_index + 1),
-                                warning,
-                            }),
-                    );
-                    match database.add_node(&node)? {
-                        AddNodeOutcome::Added(_) => summary.added += 1,
-                        AddNodeOutcome::Duplicate(_) => summary.duplicates += 1,
-                    }
-                }
-                if summary.added + summary.duplicates == 0 && summary.invalid == 0 {
-                    summary.invalid = 1;
-                    summary.failures.push(ImportFailure {
-                        line_number: 1,
-                        reason: "YAML profile contains no proxy entries".into(),
-                    });
-                }
-            }
-            Err(error) => {
-                summary.invalid = 1;
-                let reason = match error {
-                    crate::parser::mihomo::ProfileError::ResourceLimitExceeded => {
-                        "Mihomo YAML profile exceeds importer resource limits"
-                    }
-                    _ => "Mihomo YAML profile could not be parsed",
-                };
-                summary.failures.push(ImportFailure {
-                    line_number: 1,
-                    reason: reason.into(),
-                });
-            }
-        }
-        return Ok(summary);
-    }
-    for (index, line) in content.lines().enumerate() {
-        let input = line.trim();
-        if input.is_empty() || input.starts_with('#') {
-            continue;
-        }
-        match parse_proxy_url(input) {
-            Ok(node) => {
-                summary
-                    .warnings
-                    .extend(
-                        super::import_warnings::analyze(&node)
-                            .into_iter()
-                            .map(|warning| ImportLineWarning {
-                                location: format!("line {}", index + 1),
-                                warning,
-                            }),
-                    );
-                match database.add_node(&node)? {
-                    AddNodeOutcome::Added(_) => summary.added += 1,
-                    AddNodeOutcome::Duplicate(_) => summary.duplicates += 1,
-                }
-            }
-            Err(error) => {
-                summary.invalid += 1;
-                summary.failures.push(ImportFailure {
-                    line_number: index + 1,
-                    reason: safe_parse_error(error),
-                });
-            }
-        }
-    }
-    Ok(summary)
-}
-
-/// Decode common plain-text Base64 subscription payloads conservatively.
-/// Only use the decoded value when it is valid UTF-8 and clearly looks like a
-/// supported URL list or JSON profile; otherwise retain the original content.
-fn decode_subscription_text(input: &str) -> String {
-    use base64::{Engine as _, engine::general_purpose};
-    let trimmed = input.trim();
-    if trimmed.is_empty()
-        || trimmed.contains("://")
-        || trimmed.starts_with('{')
-        || trimmed.starts_with('#')
-    {
-        return input.to_owned();
-    }
-    let compact = trimmed
-        .chars()
-        .filter(|c| !c.is_whitespace())
-        .collect::<String>();
-    let Some(bytes) = [
-        &general_purpose::STANDARD,
-        &general_purpose::STANDARD_NO_PAD,
-        &general_purpose::URL_SAFE,
-        &general_purpose::URL_SAFE_NO_PAD,
-    ]
-    .into_iter()
-    .find_map(|engine| engine.decode(&compact).ok()) else {
-        return input.to_owned();
-    };
-    let Ok(decoded) = String::from_utf8(bytes) else {
-        return input.to_owned();
-    };
-    let text = decoded.trim();
-    if text.starts_with('{')
-        || text.starts_with('[')
-        || looks_like_mihomo_yaml(text)
-        || text.lines().any(|line| line.trim().contains("://"))
-    {
-        decoded
-    } else {
-        input.to_owned()
-    }
-}
-
-/// Recognize a client `.ovpn` file without confusing arbitrary text with an OpenVPN profile.
-fn looks_like_openvpn_profile(input: &str) -> bool {
-    let mut client = false;
-    let mut remote = false;
-    for line in input.lines().map(str::trim) {
-        if line.starts_with('#') || line.starts_with(';') {
-            continue;
-        }
-        client |= line.eq_ignore_ascii_case("client");
-        remote |= line.to_ascii_lowercase().starts_with("remote ");
-    }
-    client && remote
-}
-
-/// Recognize Mihomo YAML despite a UTF-8 BOM, document marker, or preamble.
-fn looks_like_mihomo_yaml(input: &str) -> bool {
-    input
-        .trim_start_matches('\u{feff}')
-        .lines()
-        .map(str::trim)
-        .find(|line| {
-            !line.is_empty()
-                && !line.starts_with('#')
-                && !line.starts_with("---")
-                && !line.starts_with("...")
-        })
-        .is_some_and(|line| {
-            line == "proxies:" || line.starts_with("proxies: ") || line.starts_with("proxies:\t")
-        })
-}
+pub(crate) use super::import::add_url;
+pub use super::import::import_file;
+pub(crate) use super::import::import_file_with_options;
 
 pub fn list_nodes(database_path: &Path, include_deleted: bool) -> anyhow::Result<Vec<NodeRecord>> {
     NodeDatabase::open(database_path)?.list_nodes(include_deleted)
@@ -382,6 +105,19 @@ pub fn purge_deleted_nodes(
     NodeDatabase::open(path)?.purge_deleted_nodes(cutoff, apply)
 }
 
+/// Permanently purge only the specified IDs, and only if they are already soft-deleted.
+pub fn purge_deleted_node_ids(
+    path: &Path,
+    ids: &[u64],
+    apply: bool,
+) -> anyhow::Result<crate::database::PurgeSummary> {
+    let ids = ids
+        .iter()
+        .copied()
+        .collect::<std::collections::BTreeSet<_>>();
+    NodeDatabase::open(path)?.purge_deleted_node_ids(&ids, apply)
+}
+
 fn parse_age_seconds(value: &str) -> anyhow::Result<u64> {
     let split = value
         .find(|character: char| !character.is_ascii_digit())
@@ -406,6 +142,22 @@ fn parse_age_seconds(value: &str) -> anyhow::Result<u64> {
         .context("age duration is too large")
 }
 
+/// Soft-delete persistent IDs while protecting the active loopback node.
+/// Refuses all retirement during native TUN sessions/handoffs.
+pub fn retire_nodes(path: &Path, ids: &[u64]) -> anyhow::Result<BatchNodeSummary> {
+    let protected = crate::services::activation::active_node_id()?;
+    let eligible = ids
+        .iter()
+        .copied()
+        .filter(|id| Some(*id) != protected)
+        .collect::<Vec<_>>();
+    let mut summary = remove_nodes(path, &eligible)?;
+    if let Some(active) = protected.filter(|id| ids.contains(id)) {
+        summary.unchanged.push(active);
+    }
+    Ok(summary)
+}
+
 pub fn restore_nodes(path: &Path, ids: &[u64]) -> anyhow::Result<BatchNodeSummary> {
     let database = NodeDatabase::open(path)?;
     let mut summary = BatchNodeSummary::default();
@@ -420,14 +172,13 @@ pub fn restore_nodes(path: &Path, ids: &[u64]) -> anyhow::Result<BatchNodeSummar
     Ok(summary)
 }
 
-fn safe_parse_error(error: ParseError) -> String {
-    error.to_string()
-}
-
 #[cfg(test)]
 mod tests {
     use std::fs;
 
+    use super::super::import::MAX_IMPORT_FILE_BYTES;
+    #[cfg(feature = "import-share-link")]
+    use crate::database::AddNodeOutcome;
     use tempfile::tempdir;
 
     use super::*;
@@ -449,9 +200,10 @@ mod tests {
         let database = directory.path().join("proxyctl.redb");
         fs::write(&source, vec![b'x'; MAX_IMPORT_FILE_BYTES + 1]).unwrap();
         let error = import_file(&database, &source).unwrap_err();
-        assert!(error.to_string().contains("8 MiB size limit"));
+        assert!(error.to_string().contains("32 MiB size limit"));
     }
 
+    #[cfg(feature = "import-sing-box")]
     #[test]
     fn reports_structured_json_resource_limit_without_raw_source() {
         let directory = tempdir().unwrap();
@@ -459,7 +211,7 @@ mod tests {
         let database = directory.path().join("proxyctl.redb");
         let json = format!(
             "{{\"outbounds\":[{}]}}",
-            vec!["{}"; crate::parser::structured::MAX_OUTBOUND_ENTRIES + 1].join(",")
+            vec!["{}"; proxy_import::structured::MAX_OUTBOUND_ENTRIES + 1].join(",")
         );
         fs::write(&source, json).unwrap();
         let summary = import_file(&database, &source).unwrap();
@@ -470,41 +222,7 @@ mod tests {
         );
     }
 
-    #[test]
-    fn decodes_base64_share_list_conservatively() {
-        use base64::Engine as _;
-        let encoded = base64::engine::general_purpose::STANDARD
-            .encode("vless://synthetic@example.invalid:443\ntrojan://fake@example.invalid:443");
-        assert_eq!(
-            decode_subscription_text(&encoded),
-            "vless://synthetic@example.invalid:443\ntrojan://fake@example.invalid:443"
-        );
-        assert_eq!(decode_subscription_text("ordinary text"), "ordinary text");
-        assert_eq!(
-            decode_subscription_text("vless://already-decoded"),
-            "vless://already-decoded"
-        );
-    }
-
-    #[test]
-    fn decodes_base64_mihomo_yaml_conservatively() {
-        use base64::Engine as _;
-        let yaml = "proxies:\n  - type: vless\n    server: edge.invalid\n    port: 443\n    uuid: synthetic\n";
-        let standard = base64::engine::general_purpose::STANDARD.encode(yaml);
-        let url_safe = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(yaml);
-        assert_eq!(decode_subscription_text(&standard), yaml);
-        assert_eq!(decode_subscription_text(&url_safe), yaml);
-        assert_eq!(decode_subscription_text("ordinary text"), "ordinary text");
-    }
-
-    #[test]
-    fn recognizes_mihomo_yaml_after_comments_and_document_markers() {
-        let yaml = "# generated profile\n---\nproxies:\n  - type: vless\n    server: edge.invalid\n    port: 443\n    uuid: synthetic\n";
-        assert!(looks_like_mihomo_yaml(yaml));
-        assert!(looks_like_mihomo_yaml("\u{feff}# header\nproxies:\n"));
-        assert!(!looks_like_mihomo_yaml("ordinary text\n"));
-    }
-
+    #[cfg(feature = "import-mihomo")]
     #[test]
     fn imports_mihomo_yaml_with_comments_and_document_marker() {
         let directory = tempdir().unwrap();
@@ -519,6 +237,7 @@ mod tests {
         assert_eq!(summary.invalid, 0);
     }
 
+    #[cfg(feature = "import-mihomo")]
     #[test]
     fn imports_base64_mihomo_yaml_subscription() {
         use base64::Engine as _;
@@ -535,6 +254,7 @@ mod tests {
         assert_eq!(summary.invalid, 0);
     }
 
+    #[cfg(feature = "import-share-link")]
     #[test]
     fn imports_valid_lines_and_preserves_source_file() {
         let directory = tempdir().unwrap();
@@ -558,6 +278,7 @@ mod tests {
         assert_eq!(fs::read_to_string(source).unwrap(), contents);
     }
 
+    #[cfg(feature = "import-mihomo")]
     #[test]
     fn imports_mihomo_yaml_and_reports_skipped_entries_without_echoing_credentials() {
         let directory = tempdir().unwrap();
@@ -603,6 +324,11 @@ mod tests {
         assert_eq!(list_nodes(&database, false).unwrap().len(), 1);
     }
 
+    #[cfg(any(
+        feature = "import-sing-box",
+        feature = "import-xray",
+        feature = "import-sip008"
+    ))]
     #[test]
     fn imports_json_profile_and_reports_skipped_outbounds() {
         let directory = tempdir().unwrap();
@@ -621,6 +347,7 @@ mod tests {
         assert_eq!(list_nodes(&database, false).unwrap().len(), 1);
     }
 
+    #[cfg(feature = "import-share-link")]
     #[test]
     fn batch_remove_and_restore_preserve_records_and_report_missing_ids() {
         let directory = tempdir().unwrap();
@@ -645,6 +372,7 @@ mod tests {
         assert_eq!(repeated.unchanged, vec![1, 2]);
     }
 
+    #[cfg(feature = "import-share-link")]
     #[test]
     fn display_numbers_compact_after_remove_and_new_nodes_keep_existing_records_stable() {
         let directory = tempdir().unwrap();
@@ -689,6 +417,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "import-share-link")]
     #[test]
     fn add_url_reports_duplicate_records() {
         let directory = tempdir().unwrap();
@@ -700,5 +429,158 @@ mod tests {
             add_url(&database, url).unwrap(),
             AddNodeOutcome::Duplicate(1)
         );
+    }
+    #[cfg(feature = "import-wireguard")]
+    #[test]
+    fn imports_wireguard_configuration_through_shared_importer() {
+        let directory = tempdir().unwrap();
+        let source = directory.path().join("client.conf");
+        let database = directory.path().join("proxyctl.redb");
+        let config = concat!(
+            "[Interface]\n",
+            "PrivateKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n",
+            "Address = 10.0.0.2/32\n",
+            "DNS = 1.1.1.1\n\n",
+            "[Peer]\n",
+            "PublicKey = AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\n",
+            "AllowedIPs = 0.0.0.0/0, ::/0\n",
+            "Endpoint = wg.example.invalid:51820\n"
+        );
+        fs::write(&source, config).unwrap();
+        let summary = import_file(&database, &source).unwrap();
+        assert_eq!(summary.added, 1);
+        assert_eq!(summary.invalid, 0);
+        let nodes = list_nodes(&database, false).unwrap();
+        assert_eq!(nodes.len(), 1);
+        assert_eq!(
+            nodes[0].node.protocol,
+            proxy_import::model::Protocol::WireGuard
+        );
+        assert!(
+            summary
+                .warnings
+                .iter()
+                .any(|warning| warning.warning.category
+                    == proxy_import::report::WarningCategory::LossyConversion
+                    && warning.location == "Profile")
+        );
+    }
+
+    #[cfg(feature = "import-mobile-cleartext")]
+    #[test]
+    fn imports_mobile_cleartext_uri_and_rejects_opaque_encrypted_export_safely() {
+        let directory = tempdir().unwrap();
+        let source = directory.path().join("clear.hc");
+        let database = directory.path().join("proxyctl.redb");
+        fs::write(
+            &source,
+            "vless://11111111-1111-4111-8111-111111111111@edge.example:443?security=tls\n",
+        )
+        .unwrap();
+        let summary = import_file(&database, &source).unwrap();
+        assert_eq!(summary.added, 1);
+        assert_eq!(summary.invalid, 0);
+
+        let locked = directory.path().join("locked.npvs");
+        let header = serde_json::json!({
+            "passphrase": {
+                "kdf": "pbkdf2-hmac-sha256",
+                "iters": 1000,
+                "salt": base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [1u8; 16]),
+                "wrap": base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [2u8; 60])
+            }
+        }).to_string();
+        let mut locked_bytes = b"NPVS\x01".to_vec();
+        locked_bytes.extend((header.len() as u32).to_be_bytes());
+        locked_bytes.extend(header.as_bytes());
+        fs::write(&locked, locked_bytes).unwrap();
+        let summary = import_file(&database, &locked).unwrap();
+        assert_eq!(summary.added, 0);
+        assert_eq!(summary.invalid, 1);
+        assert_eq!(
+            summary.failures[0].reason,
+            "import profile is encrypted and requires a password"
+        );
+
+        // Known encrypted mobile families should explain the actual blocker
+        // instead of collapsing into a generic "unrecognized format" error.
+        for (extension, expected) in [
+            ("npv4", "NPV Tunnel"),
+            ("inpv", "NPV Tunnel"),
+            ("tls", "TLS Tunnel"),
+            ("dark", "DARK TUNNEL VPN"),
+            ("drak", "DARK TUNNEL VPN"),
+            ("dt", "DARK TUNNEL VPN"),
+            ("ziv", "ZIVPN"),
+        ] {
+            let opaque = directory.path().join(format!("opaque.{extension}"));
+            fs::write(&opaque, b"opaque encrypted payload").unwrap();
+            let summary = import_file(&database, &opaque).unwrap();
+            assert_eq!(summary.added, 0, "{extension}");
+            assert_eq!(summary.invalid, 1, "{extension}");
+            assert!(
+                summary.failures[0].reason.contains(expected),
+                "{extension}: {}",
+                summary.failures[0].reason
+            );
+        }
+
+        let npvtsub = directory.path().join("legacy.npvt");
+        fs::write(&npvtsub, b"NPVTSUB1\nlegacy").unwrap();
+        let summary = import_file(&database, &npvtsub).unwrap();
+        assert_eq!(summary.invalid, 1);
+        assert!(summary.failures[0].reason.contains("NPVTSUB1"));
+    }
+    #[cfg(feature = "import-mobile-cleartext")]
+    #[test]
+    fn imports_napsternetv_npvo1_and_archives_profile_metadata() {
+        use base64::Engine as _;
+        let encode = |value: &str| {
+            format!(
+                "npvs1:{}",
+                base64::engine::general_purpose::STANDARD.encode(value)
+            )
+        };
+        let profile = serde_json::json!({
+            "configType": 5,
+            "server": encode("edge.example"),
+            "serverPort": encode("443"),
+            "password": encode("f47ac10b-58cc-4372-a567-0e02b2c3d4e5"),
+            "network": encode("ws"),
+            "security": encode("tls"),
+            "host": encode("cdn.example"),
+            "path": encode("/ws"),
+            "remarks": encode("NPVO fixture")
+        });
+        let contents = format!(
+            "NPVO1\n{}",
+            serde_json::json!({"configs":[{"name":"NPVO fixture","v2rayProfile":profile}]})
+        );
+        let directory = tempdir().unwrap();
+        let source = directory.path().join("open.npvs");
+        let database = directory.path().join("proxyctl.redb");
+        fs::write(&source, contents).unwrap();
+
+        let summary = import_file(&database, &source).unwrap();
+        assert_eq!(summary.added, 1);
+        assert_eq!(summary.invalid, 0);
+        assert!(summary.warnings.iter().any(|warning| {
+            warning.warning.category
+                == super::super::import_warnings::ImportWarningCategory::LossyConversion
+                && warning
+                    .warning
+                    .message
+                    .contains("retained in Proxyctl's import-profile archive")
+        }));
+        let archived = NodeDatabase::open(&database)
+            .unwrap()
+            .list_import_profiles()
+            .unwrap();
+        assert_eq!(archived.len(), 1);
+        assert_eq!(archived[0].profile.format, "napsternetv-npvo1");
+        assert!(!archived[0].profile.sections.is_empty());
+        let nodes = list_nodes(&database, false).unwrap();
+        assert_eq!(nodes.len(), 1);
+        assert_eq!(nodes[0].node.protocol, proxy_import::model::Protocol::Vless);
     }
 }

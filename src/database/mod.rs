@@ -6,4 +6,7 @@
 mod benchmarks;
 mod nodes;
 
-pub use nodes::{AddNodeOutcome, NodeDatabase, NodeRecord, PurgeSummary, default_database_path};
+pub use nodes::{
+    AddNodeOutcome, NodeDatabase, NodeRecord, PurgeSummary, StoredImportProfile,
+    default_database_path,
+};

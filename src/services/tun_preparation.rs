@@ -284,7 +284,14 @@ fn peer_transport_for_node(node: &ProxyNode) -> BrokerSocketTransport {
         | Protocol::Mieru
         | Protocol::TrustTunnel
         | Protocol::Sudoku
-        | Protocol::OpenVpn => BrokerSocketTransport::Tcp,
+        | Protocol::OpenVpn
+        | Protocol::ShadowTls
+        | Protocol::OpenConnect
+        | Protocol::Dnstt
+        | Protocol::VayDns
+        | Protocol::MasterDns
+        | Protocol::PingTunnel
+        | Protocol::Chain => BrokerSocketTransport::Tcp,
     }
 }
 

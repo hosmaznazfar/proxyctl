@@ -43,6 +43,34 @@ use tun_runtime::*;
 #[cfg(test)]
 const POLL: Duration = Duration::from_millis(100);
 
+/// Return the node held by the current Proxyctl loopback session, if one is active.
+/// Refuses pruning while a TUN session/handoff exists because its active node is not
+/// represented by the loopback active.json record.
+pub fn active_node_id() -> anyhow::Result<Option<u64>> {
+    #[cfg(target_os = "linux")]
+    {
+        let (runtime, state_path) = paths()?;
+        for marker in ["tun-session.json", "tun-previous.json"] {
+            anyhow::ensure!(
+                !runtime.join(marker).exists(),
+                "refusing node pruning while a native TUN session or handoff is present"
+            );
+        }
+        if !state_path.exists() {
+            return Ok(None);
+        }
+        let bytes = fs::read(&state_path)
+            .context("cannot read active Proxyctl session before node pruning")?;
+        let active: ActiveProcess = serde_json::from_slice(&bytes)
+            .context("active Proxyctl session record is invalid; refusing node pruning")?;
+        Ok(Some(active.node_id))
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        Ok(None)
+    }
+}
+
 pub fn activate(
     node_id: u64,
     core: CoreId,

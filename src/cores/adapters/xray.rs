@@ -51,11 +51,16 @@ const CAPABILITIES: CoreCapabilities = CoreCapabilities {
     reality_optional_fields: true,
     vless_encryption: true,
     tcp: true,
+    tcp_http_header: true,
+    mux: true,
     websocket: true,
     grpc: true,
     http2: false,
     http_upgrade: true,
     xhttp: true,
+    xray_finalmask: true,
+    xray_extended_fingerprints: true,
+    grpc_advanced_settings: true,
     grpc_service_name_required: false,
     grpc_authority: true,
     grpc_multi_mode: true,
@@ -127,9 +132,44 @@ impl CoreAdapter for XrayAdapter {
                 "http",
                 json!({"servers":[{"address":node.server,"port":node.port,"users":node.identity.as_ref().zip(node.secret.as_ref()).map(|(u,p)| vec![json!({"user":u.expose(),"pass":p.expose()})]).unwrap_or_default()}]}),
             ),
+            Protocol::ShadowTls
+            | Protocol::OpenConnect
+            | Protocol::Dnstt
+            | Protocol::VayDns
+            | Protocol::MasterDns
+            | Protocol::PingTunnel
+            | Protocol::Chain => {
+                unreachable!("generic URL-only protocol rejected by compatibility")
+            }
         };
         let mut outbound = json!({"protocol":protocol,"tag":"proxy","settings":settings,"streamSettings":{"network":"tcp"}});
         let transport = normalize_transport(node).map_err(anyhow::Error::msg)?;
+        if let Some(mux) = node.option("mux") {
+            outbound["mux"] = mux.clone();
+        }
+        if option_string(node, "headerType").is_some_and(|value| value.eq_ignore_ascii_case("http"))
+        {
+            let mut header = json!({"type": "http"});
+            let mut request = serde_json::Map::new();
+            if let Some(path) = transport.path.as_deref() {
+                request.insert(
+                    "path".into(),
+                    json!(path.split(',').map(str::to_owned).collect::<Vec<_>>()),
+                );
+            }
+            if !transport.headers.is_empty() {
+                let headers = transport
+                    .headers
+                    .iter()
+                    .map(|(name, value)| (name.clone(), json!([value])))
+                    .collect::<serde_json::Map<_, _>>();
+                request.insert("headers".into(), json!(headers));
+            }
+            if !request.is_empty() {
+                header["request"] = json!(request);
+            }
+            outbound["streamSettings"]["tcpSettings"] = json!({"header": header});
+        }
         if matches!(&transport.kind, crate::domain::TransportKind::WebSocket) {
             outbound["streamSettings"]["network"] = json!("ws");
             let mut ws = serde_json::Map::new();
@@ -170,6 +210,19 @@ impl CoreAdapter for XrayAdapter {
             }
             if transport.mode.as_deref() == Some("multi") {
                 grpc.insert("multiMode".into(), json!(true));
+            }
+            for (source, target) in [
+                ("grpcInitialWindowsSize", "initial_windows_size"),
+                ("grpcPermitWithoutStream", "permit_without_stream"),
+            ] {
+                if let Some(value) = node
+                    .option_entries
+                    .iter()
+                    .find(|entry| entry.key == source)
+                    .map(|entry| entry.value.clone())
+                {
+                    grpc.insert(target.into(), value);
+                }
             }
             outbound["streamSettings"]["grpcSettings"] = serde_json::Value::Object(grpc);
         } else if matches!(&transport.kind, crate::domain::TransportKind::Http2) {
@@ -254,6 +307,14 @@ impl CoreAdapter for XrayAdapter {
             }
             outbound["streamSettings"]["security"] = json!("tls");
             outbound["streamSettings"]["tlsSettings"] = serde_json::Value::Object(tls_settings);
+        }
+        if let Some(finalmask) = node
+            .option_entries
+            .iter()
+            .find(|entry| entry.key == "finalmask")
+            .map(|entry| entry.value.clone())
+        {
+            outbound["streamSettings"]["finalmask"] = finalmask;
         }
         json_config(json!({"outbounds":[outbound]}))
     }

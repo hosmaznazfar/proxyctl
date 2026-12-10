@@ -330,6 +330,18 @@ fn run_tun_recovery() -> anyhow::Result<()> {
     anyhow::bail!("privileged TUN recovery is supported only on Linux")
 }
 
+fn print_import_warning_details(warning: &proxy_import::report::ImportWarning) {
+    eprintln!("  Source: {:?}", warning.source);
+    eprintln!("  Category: {:?}", warning.category);
+    eprintln!("  Severity: {:?}", warning.severity);
+    if let Some(importer) = warning.importer_id.as_deref() {
+        eprintln!("  Importer: {importer}");
+    }
+    if let Some(detail) = warning.developer_detail.as_deref() {
+        eprintln!("  Detail: {detail}");
+    }
+}
+
 pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
     let Some(command) = cli.command else {
         println!("Proxyctl is ready. Use --help to see available commands.");
@@ -761,8 +773,68 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
             for warning in warnings {
                 eprintln!("Warning: {}", warning.message);
                 if developer_details {
-                    eprintln!("  Detail: {}", warning.developer_detail);
+                    print_import_warning_details(&warning);
                 }
+            }
+        }
+        Command::Profiles { id, delete } => {
+            let database = crate::database::NodeDatabase::open(&database_path)?;
+            if let Some(id) = delete {
+                if database.delete_import_profile(id)? {
+                    println!("Deleted archived profile #{id}. Imported nodes were not changed.");
+                } else {
+                    anyhow::bail!("archived import profile #{id} not found");
+                }
+                return Ok(());
+            }
+            let profiles = database.list_import_profiles()?;
+            if let Some(id) = id {
+                let record = profiles
+                    .iter()
+                    .find(|record| record.id == id)
+                    .ok_or_else(|| anyhow::anyhow!("archived import profile #{id} not found"))?;
+                println!("Archived profile #{}", record.id);
+                println!("Created: {}", record.created_at);
+                println!("Name: {}", record.profile.name.as_deref().unwrap_or("-"));
+                println!("Format: {}", record.profile.format);
+                println!(
+                    "Format version: {}",
+                    record.profile.format_version.as_deref().unwrap_or("-")
+                );
+                if let Some(source) = &record.source {
+                    println!("Importer: {}", source.importer_id);
+                    println!(
+                        "Source name: {}",
+                        source.display_name.as_deref().unwrap_or("-")
+                    );
+                }
+                println!("Sections:");
+                for (name, section) in &record.profile.sections {
+                    println!("  {name}");
+                    println!("{}", serde_json::to_string_pretty(&section.fields)?);
+                }
+            } else if profiles.is_empty() {
+                println!("No archived source profiles.");
+            } else {
+                println!("ID\tCreated (Unix)\tFormat\tName\tSections");
+                for record in profiles {
+                    let section_names = record
+                        .profile
+                        .sections
+                        .keys()
+                        .cloned()
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    println!(
+                        "{}\t{}\t{}\t{}\t{}",
+                        record.id,
+                        record.created_at,
+                        record.profile.format,
+                        record.profile.name.as_deref().unwrap_or("-"),
+                        section_names
+                    );
+                }
+                println!("\nShow an archive: proxyctl profiles <ID>");
             }
         }
         Command::Import {
@@ -770,6 +842,19 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
             developer_details,
         } => {
             let summary = nodes::import_file(&database_path, &file)?;
+            let summary = if summary.failures.iter().any(|failure| {
+                failure.reason == "import profile is encrypted and requires a password"
+            }) {
+                let password = rpassword::prompt_password("Profile password: ")
+                    .context("could not read the import password from the terminal")?;
+                let options = proxy_import::api::ImportOptions {
+                    password: Some(proxy_import::model::SecretString::new(password)),
+                    ..proxy_import::api::ImportOptions::default()
+                };
+                nodes::import_file_with_options(&database_path, &file, &options)?
+            } else {
+                summary
+            };
             println!(
                 "Import complete: {} added, {} duplicates, {} invalid, {} warnings.",
                 summary.added,
@@ -777,14 +862,25 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
                 summary.invalid,
                 summary.warnings.len()
             );
+            if !summary.added_node_ids.is_empty() {
+                println!(
+                    "Added node IDs: {}",
+                    summary
+                        .added_node_ids
+                        .iter()
+                        .map(u64::to_string)
+                        .collect::<Vec<_>>()
+                        .join(",")
+                );
+            }
             for item in summary.warnings {
                 eprintln!("{}: Warning: {}", item.location, item.warning.message);
                 if developer_details {
-                    eprintln!("  Detail: {}", item.warning.developer_detail);
+                    print_import_warning_details(&item.warning);
                 }
             }
             for failure in summary.failures {
-                eprintln!("Line {}: {}", failure.line_number, failure.reason);
+                eprintln!("{}: {}", failure.location, failure.reason);
             }
         }
         Command::List {
@@ -793,8 +889,14 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
             search,
             sort,
             core,
+            json,
         } => {
             let mut records = nodes::list_nodes(&database_path, include_deleted)?;
+            let active_node_id = if json {
+                crate::services::activation::active_node_id()?
+            } else {
+                None
+            };
             let display_numbers = active_display_numbers(&database_path)?;
             let deleted_display_numbers = deleted_display_numbers(&database_path)?;
             if let Some(protocol) = protocol {
@@ -822,7 +924,42 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
                     );
                 }
                 let ranked = sorting::sort_nodes(&database_path, records, metric, core)?;
-                print_sorted_node_list(&ranked, metric, &display_numbers, &deleted_display_numbers);
+                if json {
+                    let rows = ranked.iter().map(|item| serde_json::json!({
+                        "id": item.node.id,
+                        "display_number": if item.node.is_deleted() { deleted_display_numbers.get(&item.node.id) } else { display_numbers.get(&item.node.id) },
+                        "protocol": item.node.node.protocol.as_str(),
+                        "server": item.node.node.server,
+                        "name": item.node.node.name,
+                        "deleted": item.node.is_deleted(),
+                        "active": active_node_id == Some(item.node.id),
+                        "value": item.value,
+                        "unit": item.unit,
+                        "cores": item.cores,
+                    })).collect::<Vec<_>>();
+                    println!("{}", serde_json::to_string(&rows)?);
+                } else {
+                    print_sorted_node_list(
+                        &ranked,
+                        metric,
+                        &display_numbers,
+                        &deleted_display_numbers,
+                    );
+                }
+            } else if json {
+                let rows = records.iter().map(|item| serde_json::json!({
+                    "id": item.id,
+                    "display_number": if item.is_deleted() { deleted_display_numbers.get(&item.id) } else { display_numbers.get(&item.id) },
+                    "protocol": item.node.protocol.as_str(),
+                    "server": item.node.server,
+                    "name": item.node.name,
+                    "deleted": item.is_deleted(),
+                    "active": active_node_id == Some(item.id),
+                    "value": null,
+                    "unit": null,
+                    "cores": null,
+                })).collect::<Vec<_>>();
+                println!("{}", serde_json::to_string(&rows)?);
             } else {
                 print_node_list(&records, &display_numbers, &deleted_display_numbers);
             }
@@ -882,15 +1019,30 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
             print_batch_summary("Restored", &summary, "already active");
         }
         Command::Nodes {
+            command: NodesCommand::Retire { id },
+        } => {
+            let summary = nodes::retire_nodes(&database_path, &id)?;
+            print_batch_summary("Retired", &summary, "already deleted or protected");
+        }
+        Command::Nodes {
             command:
                 NodesCommand::Purge {
-                    deleted: _,
+                    deleted,
+                    id,
                     older_than,
                     apply,
                     ..
                 },
         } => {
-            let summary = nodes::purge_deleted_nodes(&database_path, &older_than, apply)?;
+            anyhow::ensure!(
+                deleted || !id.is_empty(),
+                "select nodes with --deleted or --id"
+            );
+            let summary = if id.is_empty() {
+                nodes::purge_deleted_nodes(&database_path, &older_than, apply)?
+            } else {
+                nodes::purge_deleted_node_ids(&database_path, &id, apply)?
+            };
             if apply {
                 println!(
                     "Permanent purge complete: {} node(s), {} benchmark sample(s), {} empty run(s) removed; {} node(s) skipped because a benchmark is running.",
@@ -987,7 +1139,17 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
                 )
             };
             let display_numbers = active_display_numbers(&database_path)?;
-            let report = pruning::prune_nodes(&database_path, PruneOptions { scope, apply })?;
+            let protected_node_ids = crate::services::activation::active_node_id()?
+                .into_iter()
+                .collect();
+            let report = pruning::prune_nodes(
+                &database_path,
+                PruneOptions {
+                    scope,
+                    apply,
+                    protected_node_ids,
+                },
+            )?;
             if report.results.is_empty() {
                 println!("No active nodes to evaluate.");
             }
@@ -996,6 +1158,7 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
                     PruneDecision::Candidate if result.deleted => "deleted",
                     PruneDecision::Candidate => "would prune",
                     PruneDecision::Reachable => "keep (reachable)",
+                    PruneDecision::Protected => "keep (active; protected)",
                     PruneDecision::InsufficientEvidence => "keep (insufficient evidence)",
                     PruneDecision::NoCompatibleCore => "keep (no compatible core)",
                 };

@@ -45,11 +45,16 @@ pub(crate) struct CoreCapabilities {
     pub(crate) reality_optional_fields: bool,
     pub(crate) vless_encryption: bool,
     pub(crate) tcp: bool,
+    pub(crate) tcp_http_header: bool,
+    pub(crate) mux: bool,
     pub(crate) websocket: bool,
     pub(crate) grpc: bool,
     pub(crate) http2: bool,
     pub(crate) http_upgrade: bool,
     pub(crate) xhttp: bool,
+    pub(crate) xray_finalmask: bool,
+    pub(crate) xray_extended_fingerprints: bool,
+    pub(crate) grpc_advanced_settings: bool,
     pub(crate) grpc_service_name_required: bool,
     pub(crate) grpc_authority: bool,
     pub(crate) grpc_multi_mode: bool,
@@ -131,7 +136,64 @@ pub(crate) fn validate_for_core(
 ) -> Result<(), Compatibility> {
     let core = capabilities.name;
 
+    if matches!(
+        node.protocol,
+        Protocol::ShadowTls
+            | Protocol::OpenConnect
+            | Protocol::Dnstt
+            | Protocol::VayDns
+            | Protocol::MasterDns
+            | Protocol::PingTunnel
+            | Protocol::Chain
+    ) {
+        return Err(Compatibility::unsupported(format!(
+            "{core} has no standalone outbound adapter for the generic {} URL import",
+            node.protocol
+        )));
+    }
+
     validate_common(node).map_err(compatibility_failure)?;
+    if option_string(node, "fp")
+        .is_some_and(|fingerprint| matches!(fingerprint, "unsafe" | "randomized-noalpn"))
+        && !capabilities.xray_extended_fingerprints
+    {
+        return Err(Compatibility::unsupported(format!(
+            "{core} does not support the Xray-only TLS fingerprints"
+        )));
+    }
+    if node
+        .option_entries
+        .iter()
+        .any(|entry| entry.key == "finalmask")
+        && !capabilities.xray_finalmask
+    {
+        return Err(Compatibility::unsupported(format!(
+            "{core} does not support the Xray finalmask stream setting"
+        )));
+    }
+    if node.option_entries.iter().any(|entry| {
+        matches!(
+            entry.key.as_str(),
+            "grpcInitialWindowsSize" | "grpcPermitWithoutStream"
+        )
+    }) && !capabilities.grpc_advanced_settings
+    {
+        return Err(Compatibility::unsupported(format!(
+            "{core} does not support the Xray extended gRPC settings"
+        )));
+    }
+    if option_string(node, "headerType").is_some_and(|value| value.eq_ignore_ascii_case("http"))
+        && !capabilities.tcp_http_header
+    {
+        return Err(Compatibility::unsupported(format!(
+            "{core} does not implement TCP HTTP header camouflage"
+        )));
+    }
+    if node.option("mux").is_some() && !capabilities.mux {
+        return Err(Compatibility::unsupported(format!(
+            "{core} does not implement this Xray-style outbound mux configuration"
+        )));
+    }
     tls_options(node).map_err(compatibility_failure)?;
 
     // Report valid Hysteria2 nodes as unsupported only after validating
@@ -235,6 +297,14 @@ pub(crate) fn validate_for_core(
     if node.protocol == Protocol::Naive && !capabilities.naive {
         return Err(Compatibility::unsupported(format!(
             "{core} does not implement NaiveProxy"
+        )));
+    }
+    if node.protocol == Protocol::Naive
+        && option_string(node, "transport").is_some_and(|transport| transport != "https")
+    {
+        return Err(Compatibility::unsupported(format!(
+            "{core} does not implement NaiveProxy {} transport",
+            option_string(node, "transport").unwrap_or_default()
         )));
     }
     if node.protocol == Protocol::ShadowsocksR && !capabilities.shadowsocksr {

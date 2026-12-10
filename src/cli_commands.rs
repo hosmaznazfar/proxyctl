@@ -71,10 +71,19 @@ pub(super) enum TunBypassCommand {
 #[derive(Debug, Subcommand)]
 pub(super) enum NodesCommand {
     /// Permanently purge soft-deleted nodes and their node-specific benchmark data.
+    /// Soft-delete persistent node IDs (used by safe external lifecycle managers).
+    Retire {
+        /// Persistent database IDs to retire; the active node is always protected.
+        #[arg(long, required = true, num_args = 1..)]
+        id: Vec<u64>,
+    },
     Purge {
         /// Select soft-deleted nodes only; active nodes are never eligible.
-        #[arg(long, required = true)]
+        #[arg(long, conflicts_with = "id")]
         deleted: bool,
+        /// Restrict permanent deletion to these soft-deleted persistent IDs.
+        #[arg(long, num_args = 1.., conflicts_with = "deleted")]
+        id: Vec<u64>,
         /// Minimum time since deletion (for example 30d, 12h, or 45m).
         #[arg(long, default_value = "0s")]
         older_than: String,
@@ -163,6 +172,14 @@ pub(super) enum Command {
         #[arg(long)]
         developer_details: bool,
     },
+    /// List archived source profiles, or display one archived profile by ID.
+    Profiles {
+        /// Archived profile ID to display in full.
+        id: Option<u64>,
+        /// Permanently delete the archived profile (does not remove imported nodes).
+        #[arg(long, conflicts_with = "id", value_name = "ID")]
+        delete: Option<u64>,
+    },
     /// List stored nodes, with optional filters and benchmark sorting.
     List {
         /// Include soft-deleted nodes in the listing.
@@ -184,6 +201,9 @@ pub(super) enum Command {
         /// Restrict benchmark sorting to one managed core; requires --sort.
         #[arg(long, value_name = "CORE", value_parser = ["sing-box", "xray", "mihomo"], requires = "sort")]
         core: Option<String>,
+        /// Emit machine-readable JSON including persistent node IDs and benchmark values.
+        #[arg(long)]
+        json: bool,
     },
     /// Show benchmark results or connection details for selected nodes.
     Show {

@@ -1,22 +1,41 @@
 [package]
 name = "proxyctl"
-version = "0.1.0"
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.100"
+repository = "https://github.com/hosmaznazfar/proxyctl"
+license = "MIT"
 description = "A lightweight CLI for managing and benchmarking proxy nodes"
 readme = "README.md"
 
+[features]
+default = ["import-default"]
+import-default = ["import-share-link", "import-sing-box", "import-xray", "import-sip008", "import-mihomo", "import-ovpn", "import-wireguard", "import-amneziawg", "import-mobile-cleartext", "import-mobile-http-injector", "import-mobile-http-custom", "import-mobile-ha-tunnel"]
+import-share-link = ["proxy-import/share-link"]
+import-sing-box = ["proxy-import/sing-box"]
+import-xray = ["proxy-import/xray"]
+import-sip008 = ["proxy-import/sip008"]
+import-mihomo = ["proxy-import/mihomo"]
+import-ovpn = ["proxy-import/ovpn"]
+import-wireguard = ["proxy-import/wireguard"]
+import-amneziawg = ["proxy-import/amneziawg"]
+import-mobile-cleartext = ["proxy-import/mobile-cleartext"]
+import-mobile-http-injector = ["import-mobile-cleartext", "proxy-import/mobile-http-injector"]
+import-mobile-http-custom = ["import-mobile-cleartext", "proxy-import/mobile-http-custom"]
+import-mobile-ha-tunnel = ["import-mobile-cleartext", "proxy-import/mobile-ha-tunnel"]
+import-structured = ["import-sing-box", "import-xray", "import-sip008"]
+
 [dependencies]
+proxy-import = { path = "../proxy-importers/crates/proxy-import", version = "1.0.0", default-features = false }
 anyhow = "1.0.104"
 base64 = "0.23.1"
 clap = { version = "4.6.7", features = ["derive"] }
 clap_complete = "4.6.7"
 tabled = { version = "0.22", default-features = false, features = ["std"] }
-percent-encoding = "2.3.2"
 redb = "4.6.0"
+rpassword = "7.4.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
-serde_yaml = "0.9.34"
 sha2 = "0.11.1"
 semver = "1.0.28"
 ureq = { version = "3.5.2", features = ["socks-proxy"] }
@@ -29,4 +48,5 @@ tar = "0.4"
 zip = { version = "9.5", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
+proxy-import-share-link = { path = "../proxy-importers/crates/proxy-import-share-link", version = "1.0.0" }
 rustls = { version = "0.23.46", default-features = false, features = ["ring", "std"] }

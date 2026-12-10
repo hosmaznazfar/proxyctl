@@ -13,7 +13,9 @@ use anyhow::{Context, ensure};
 mod context;
 mod probes;
 mod samples;
-use context::{CANCELLED, DIRECT_TARGET, SAMPLES_PER_METRIC, SampleContext};
+use context::{
+    CANCELLED, DIRECT_TARGET, SAMPLES_PER_METRIC, SampleContext, throughput_samples_per_metric,
+};
 #[cfg(test)]
 use probes::probe_chunks;
 use probes::{LatencyBatchEntry, execute_latency_batch, execute_tcp_ping_batch};
@@ -36,6 +38,8 @@ use crate::{
 };
 
 const BENCHMARK_HISTORY_LIMIT: usize = 3;
+/// Keep generated multi-node core configurations small enough for native parsers and startup.
+const MAX_CORE_BATCH_NODES: usize = 32;
 
 mod options;
 pub use options::{
@@ -426,182 +430,193 @@ fn execute_run(
             continue;
         }
 
-        println!(
-            "run #{run_id}: preparing one {core} process for {} compatible node(s)...",
-            eligible.len()
-        );
-        let mut targets = Vec::with_capacity(eligible.len());
-        let mut ports = Vec::with_capacity(eligible.len());
-        for (record, _, _) in &eligible {
-            let port = crate::benchmark::process::reserve_loopback_port()?;
-            ports.push(port);
-            targets.push(adapters::BenchmarkTarget {
-                node_id: record.id,
-                node: &record.node,
-                listen_port: port,
-                proxy_type: settings.proxy_type,
-            });
-        }
-
-        let process = match ManagedCoreProcess::start_batch(
-            *core,
-            &targets,
-            &executable,
-            Duration::from_millis(settings.startup_timeout_ms),
-        ) {
-            Ok(process) => process,
-            Err(error) => {
-                let (status, category, reason) = classify_core_start_failure(&error);
-                for (_, display_number, context) in &eligible {
-                    record_preflight(
-                        database_path,
-                        context,
-                        metric_selection.metrics(),
-                        status,
-                        category,
-                        reason,
-                    )?;
-                    println!("run #{run_id} node #{display_number} {core}: {reason}");
-                }
-                continue;
-            }
-        };
-
-        let entries = eligible
-            .into_iter()
-            .zip(ports)
-            .map(|((_, display_number, context), port)| LatencyBatchEntry {
-                display_number,
-                context,
-                port,
-            })
-            .collect::<Vec<_>>();
-        let mut process = Some(process);
-        let mut completed_samples = Vec::new();
-        let latency_succeeded = if metric_selection
-            .metrics()
-            .contains(&BenchmarkMetric::Latency)
-        {
-            execute_latency_batch(
-                *core,
-                run_id,
-                &entries,
-                settings,
-                latency_concurrency,
-                &mut process,
-                &mut completed_samples,
-            )?
-        } else {
-            vec![false; entries.len()]
-        };
-
-        // Throughput transfers stay sequential. A full run's per-node gate is based on any
-        // successful real-latency sample; metric-only modes intentionally bypass that gate.
-        for (index, entry) in entries.iter().enumerate() {
+        let batch_count = eligible.len().div_ceil(MAX_CORE_BATCH_NODES);
+        for (batch_index, batch) in eligible.chunks(MAX_CORE_BATCH_NODES).enumerate() {
             if CANCELLED.load(Ordering::Relaxed) {
                 break;
             }
-            let client = match BenchmarkHttpClient::new(entry.port, settings) {
-                Ok(client) => client,
-                Err(_) => {
-                    for &metric in metric_selection.metrics() {
-                        if matches!(metric, BenchmarkMetric::Download | BenchmarkMetric::Upload) {
-                            completed_samples.push(failed_sample(
-                                &entry.context,
-                                metric,
-                                0,
-                                BenchmarkSampleStatus::Invalid,
-                                "measurement_settings",
-                                "the configured measurement endpoint settings are invalid",
-                            ));
-                        }
+            println!(
+                "run #{run_id}: preparing {core} batch {}/{} with {} compatible node(s)...",
+                batch_index + 1,
+                batch_count,
+                batch.len()
+            );
+            let mut targets = Vec::with_capacity(batch.len());
+            let mut ports = Vec::with_capacity(batch.len());
+            for (record, _, _) in batch {
+                let port = crate::benchmark::process::reserve_loopback_port()?;
+                ports.push(port);
+                targets.push(adapters::BenchmarkTarget {
+                    node_id: record.id,
+                    node: &record.node,
+                    listen_port: port,
+                    proxy_type: settings.proxy_type,
+                });
+            }
+
+            let process = match ManagedCoreProcess::start_batch(
+                *core,
+                &targets,
+                &executable,
+                Duration::from_millis(settings.startup_timeout_ms),
+            ) {
+                Ok(process) => process,
+                Err(error) => {
+                    let (status, category, reason) = classify_core_start_failure(&error);
+                    for (_, display_number, context) in batch {
+                        record_preflight(
+                            database_path,
+                            context,
+                            metric_selection.metrics(),
+                            status,
+                            category,
+                            reason,
+                        )?;
+                        println!("run #{run_id} node #{display_number} {core}: {reason}");
                     }
                     continue;
                 }
             };
-            for &metric in [BenchmarkMetric::Download, BenchmarkMetric::Upload].iter() {
-                if !metric_selection.metrics().contains(&metric) {
-                    continue;
+
+            let entries = batch
+                .iter()
+                .zip(ports)
+                .map(|((_, display_number, context), port)| LatencyBatchEntry {
+                    display_number: *display_number,
+                    context: (*context).clone(),
+                    port,
+                })
+                .collect::<Vec<_>>();
+            let mut process = Some(process);
+            let mut completed_samples = Vec::new();
+            let latency_succeeded = if metric_selection
+                .metrics()
+                .contains(&BenchmarkMetric::Latency)
+            {
+                execute_latency_batch(
+                    *core,
+                    run_id,
+                    &entries,
+                    settings,
+                    latency_concurrency,
+                    &mut process,
+                    &mut completed_samples,
+                )?
+            } else {
+                vec![false; entries.len()]
+            };
+
+            // Throughput transfers stay sequential. A full run's per-node gate is based on any
+            // successful real-latency sample; metric-only modes intentionally bypass that gate.
+            for (index, entry) in entries.iter().enumerate() {
+                if CANCELLED.load(Ordering::Relaxed) {
+                    break;
                 }
-                if !throughput_allowed(metric, metric_selection, latency_succeeded[index]) {
-                    let reason = "throughput test skipped because all real-latency samples failed";
-                    println!(
-                        "run #{run_id} node #{} {core} {}: skipped — {reason}",
-                        entry.display_number,
-                        metric.label()
-                    );
-                    completed_samples.push(failed_sample(
-                        &entry.context,
-                        metric,
-                        0,
-                        BenchmarkSampleStatus::Skipped,
-                        "latency_gate",
-                        reason,
-                    ));
-                    continue;
-                }
-                for attempt in 1..=SAMPLES_PER_METRIC {
-                    let label = format!(
-                        "run #{run_id} node #{} {core} {} attempt {attempt}/{SAMPLES_PER_METRIC}",
-                        entry.display_number,
-                        metric.label()
-                    );
-                    println!("{label}: starting...");
-                    let measurement_started = std::time::Instant::now();
-                    let outcome =
-                        measure_interruptibly(&client, metric, settings, &mut process, &label);
-                    let failed_duration_ms =
-                        u64::try_from(measurement_started.elapsed().as_millis())
-                            .unwrap_or(u64::MAX);
-                    let outcome = match outcome {
-                        Ok(measurement)
-                            if metric == BenchmarkMetric::Download
-                                && settings.profile
-                                    == crate::domain::BenchmarkProfile::Accurate
-                                && measurement.partial =>
-                        {
-                            Err(MeasurementFailure::IncompleteTransfer {
-                                transferred_bytes: measurement
-                                    .transferred_bytes
-                                    .unwrap_or_default(),
-                                duration_ms: u64::try_from(measurement.duration.as_millis())
-                                    .unwrap_or(u64::MAX),
-                            })
+                let client = match BenchmarkHttpClient::new(entry.port, settings) {
+                    Ok(client) => client,
+                    Err(_) => {
+                        for &metric in metric_selection.metrics() {
+                            if matches!(metric, BenchmarkMetric::Download | BenchmarkMetric::Upload)
+                            {
+                                completed_samples.push(failed_sample(
+                                    &entry.context,
+                                    metric,
+                                    0,
+                                    BenchmarkSampleStatus::Invalid,
+                                    "measurement_settings",
+                                    "the configured measurement endpoint settings are invalid",
+                                ));
+                            }
                         }
-                        other => other,
-                    };
-                    let succeeded = outcome.is_ok();
-                    let sample = match outcome {
-                        Ok(measurement) if !CANCELLED.load(Ordering::Relaxed) => {
-                            println!(
-                                "{label}: {:.2} {} ({:.2}s){}",
-                                measurement.value,
-                                metric.unit(),
-                                measurement.duration.as_secs_f64(),
-                                if measurement.partial {
-                                    " (partial)"
-                                } else {
-                                    ""
-                                }
-                            );
-                            successful_sample(&entry.context, metric, attempt, measurement)
-                        }
-                        Ok(_) | Err(MeasurementFailure::Cancelled) => {
-                            println!("{label}: cancelled");
-                            failed_sample(
-                                &entry.context,
-                                metric,
-                                attempt,
-                                BenchmarkSampleStatus::Cancelled,
-                                "cancelled",
-                                "measurement cancelled by user",
-                            )
-                        }
-                        Err(error) => {
-                            let reason = error.reason();
-                            println!("{label}: {reason}");
-                            let mut sample =
-                                if matches!(error, MeasurementFailure::IncompleteTransfer { .. }) {
+                        continue;
+                    }
+                };
+                let throughput_samples = throughput_samples_per_metric(settings.profile);
+                for &metric in [BenchmarkMetric::Download, BenchmarkMetric::Upload].iter() {
+                    if !metric_selection.metrics().contains(&metric) {
+                        continue;
+                    }
+                    if !throughput_allowed(metric, metric_selection, latency_succeeded[index]) {
+                        let reason =
+                            "throughput test skipped because all real-latency samples failed";
+                        println!(
+                            "run #{run_id} node #{} {core} {}: skipped — {reason}",
+                            entry.display_number,
+                            metric.label()
+                        );
+                        completed_samples.push(failed_sample(
+                            &entry.context,
+                            metric,
+                            0,
+                            BenchmarkSampleStatus::Skipped,
+                            "latency_gate",
+                            reason,
+                        ));
+                        continue;
+                    }
+                    for attempt in 1..=throughput_samples {
+                        let label = format!(
+                            "run #{run_id} node #{} {core} {} attempt {attempt}/{throughput_samples}",
+                            entry.display_number,
+                            metric.label()
+                        );
+                        println!("{label}: starting...");
+                        let measurement_started = std::time::Instant::now();
+                        let outcome =
+                            measure_interruptibly(&client, metric, settings, &mut process, &label);
+                        let failed_duration_ms =
+                            u64::try_from(measurement_started.elapsed().as_millis())
+                                .unwrap_or(u64::MAX);
+                        let outcome = match outcome {
+                            Ok(measurement)
+                                if metric == BenchmarkMetric::Download
+                                    && settings.profile
+                                        == crate::domain::BenchmarkProfile::Accurate
+                                    && measurement.partial =>
+                            {
+                                Err(MeasurementFailure::IncompleteTransfer {
+                                    transferred_bytes: measurement
+                                        .transferred_bytes
+                                        .unwrap_or_default(),
+                                    duration_ms: u64::try_from(measurement.duration.as_millis())
+                                        .unwrap_or(u64::MAX),
+                                })
+                            }
+                            other => other,
+                        };
+                        let sample = match outcome {
+                            Ok(measurement) if !CANCELLED.load(Ordering::Relaxed) => {
+                                println!(
+                                    "{label}: {:.2} {} ({:.2}s){}",
+                                    measurement.value,
+                                    metric.unit(),
+                                    measurement.duration.as_secs_f64(),
+                                    if measurement.partial {
+                                        " (partial)"
+                                    } else {
+                                        ""
+                                    }
+                                );
+                                successful_sample(&entry.context, metric, attempt, measurement)
+                            }
+                            Ok(_) | Err(MeasurementFailure::Cancelled) => {
+                                println!("{label}: cancelled");
+                                failed_sample(
+                                    &entry.context,
+                                    metric,
+                                    attempt,
+                                    BenchmarkSampleStatus::Cancelled,
+                                    "cancelled",
+                                    "measurement cancelled by user",
+                                )
+                            }
+                            Err(error) => {
+                                let reason = error.reason();
+                                println!("{label}: {reason}");
+                                let mut sample = if matches!(
+                                    error,
+                                    MeasurementFailure::IncompleteTransfer { .. }
+                                ) {
                                     failed_transfer_sample(&entry.context, metric, attempt, error)
                                 } else {
                                     failed_sample(
@@ -613,35 +628,36 @@ fn execute_run(
                                         &reason,
                                     )
                                 };
-                            if metric == BenchmarkMetric::Upload {
-                                sample.duration_ms = Some(failed_duration_ms);
+                                if metric == BenchmarkMetric::Upload {
+                                    sample.duration_ms = Some(failed_duration_ms);
+                                }
+                                sample
                             }
-                            sample
+                        };
+                        completed_samples.push(sample);
+                        if CANCELLED.load(Ordering::Relaxed) {
+                            break;
                         }
-                    };
-                    completed_samples.push(sample);
-                    if succeeded || CANCELLED.load(Ordering::Relaxed) {
-                        break;
                     }
                 }
             }
-        }
 
-        if let Some(process) = process.as_ref()
-            && let Some(diagnostic) = process.runtime_diagnostic()
-        {
-            println!("run #{run_id} {core}: runtime diagnostic: {diagnostic}");
+            if let Some(process) = process.as_ref()
+                && let Some(diagnostic) = process.runtime_diagnostic()
+            {
+                println!("run #{run_id} {core}: runtime diagnostic: {diagnostic}");
+            }
+            let stop_result = if let Some(process) = process {
+                process.stop()
+            } else {
+                Ok(())
+            };
+            // redb remains closed for the entire core process and all its network work.
+            for sample in completed_samples {
+                persist_sample(database_path, sample)?;
+            }
+            stop_result?;
         }
-        let stop_result = if let Some(process) = process {
-            process.stop()
-        } else {
-            Ok(())
-        };
-        // redb remains closed for the entire core process and all its network work.
-        for sample in completed_samples {
-            persist_sample(database_path, sample)?;
-        }
-        stop_result?;
     }
     Ok(())
 }

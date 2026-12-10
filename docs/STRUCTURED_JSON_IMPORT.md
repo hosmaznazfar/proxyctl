@@ -1,6 +1,6 @@
 # Structured profile import
 
-Proxyctl accepts sing-box and Xray JSON outbound collections, single outbound objects, bare outbound arrays, arrays of full config objects containing `outbounds[]`, SIP008 Shadowsocks JSON (`servers[]` or a server array), and Mihomo/Clash YAML profiles containing a `proxies[]` sequence. The decoders normalize supported endpoint, authentication, TLS/REALITY, transport, and selected protocol-specific fields into the shared `ProxyNode` model and its canonical option entries. This is a bounded mapping, not a full native-profile importer. Import files and JSON profiles are each capped at 8 MiB, and structured profiles are capped at 10,000 outbound entries.
+Proxyctl accepts sing-box and Xray JSON outbound collections, single outbound objects, bare outbound arrays, arrays of full config objects containing `outbounds[]`, SIP008 Shadowsocks JSON (`servers[]` or a server array), and Mihomo/Clash YAML profiles containing a `proxies[]` sequence. The decoders normalize supported endpoint, authentication, TLS/REALITY, transport, and selected protocol-specific fields into the shared `ProxyNode` model and its canonical option entries. This is a bounded mapping, not a full native-profile importer. Import files and JSON profiles are each capped at 32 MiB, and structured profiles are capped at 10,000 outbound entries.
 
 ## JSON extraction
 

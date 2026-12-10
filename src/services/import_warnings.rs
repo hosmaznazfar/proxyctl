@@ -1,113 +1,31 @@
-//! Human-readable import diagnostics, separate from parsing and core serialization.
-
-use std::net::IpAddr;
+//! Proxyctl-specific compatibility diagnostics layered onto the shared importer report.
 
 use crate::{
     cores::{
         CoreId,
         adapters::{CompatibilityStatus, adapter},
     },
-    domain::{Protocol, ProxyNode},
+    domain::ProxyNode,
 };
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ImportWarning {
-    pub message: String,
-    /// Credential-free adapter diagnostic; displayed only with --developer-details.
-    pub developer_detail: String,
+pub use proxy_import::report::{
+    ImportWarning, WarningCategory as ImportWarningCategory, WarningSeverity,
+    WarningSource as ImportWarningSource, analyze_node_security,
+};
+
+/// Combined warnings used by Proxyctl for a node being added directly.
+pub fn analyze(node: &ProxyNode) -> Vec<ImportWarning> {
+    let mut warnings = analyze_node_security(node);
+    warnings.extend(analyze_core_compatibility(node));
+    warnings
 }
 
-/// Analyze security posture and per-core compatibility without exposing imported secrets.
-pub fn analyze(node: &ProxyNode) -> Vec<ImportWarning> {
+/// Compatibility depends on the destination core and therefore remains application-owned.
+pub fn analyze_core_compatibility(node: &ProxyNode) -> Vec<ImportWarning> {
     let mut warnings = Vec::new();
-    let mut option_keys = Vec::new();
-    if node.option_entries.is_empty() {
-        option_keys.extend(node.options.keys().map(String::as_str));
-    } else {
-        for entry in &node.option_entries {
-            option_keys.push(entry.key.as_str());
-            collect_nested_option_keys(&entry.value, &mut option_keys);
-        }
-    }
-    option_keys.sort_unstable();
-    option_keys.dedup();
-
-    let identity_keys = matching_keys(&option_keys, is_identity_key);
-    if !identity_keys.is_empty() {
-        warnings.push(ImportWarning {
-            message: "Imported settings contain account or device identifiers. Sharing this node or an exported profile may reveal who or what the configuration belongs to.".into(),
-            developer_detail: format!(
-                "Identity-bearing option names detected: {}. Values are intentionally omitted. Review these settings before sharing exports, logs, screenshots, or support bundles.",
-                identity_keys.join(", ")
-            ),
-        });
-    }
-
-    let credential_keys = matching_keys(&option_keys, is_credential_key);
-    if !credential_keys.is_empty() {
-        warnings.push(ImportWarning {
-            message: "Imported settings contain private credentials or key material. Anyone who obtains an exported copy may be able to authenticate as this client; keep the node and its exports private.".into(),
-            developer_detail: format!(
-                "Credential-bearing option names detected: {}. No values are displayed. Ensure exports, backups, logs, and support bundles are access-controlled.",
-                credential_keys.join(", ")
-            ),
-        });
-    }
-
-    if is_private_endpoint(&node.server) {
-        warnings.push(ImportWarning {
-            message: "This node uses a private, loopback, or link-local IP address. Sharing the configuration may reveal internal network details, and the endpoint may only be reachable from its original network.".into(),
-            developer_detail: "The imported server address belongs to a non-public IP range. The address itself is not repeated here.".into(),
-        });
-    }
-    let tls_enabled = ["security", "tls"].iter().any(|key| {
-        node.option(key).is_some_and(|value| match value {
-            serde_json::Value::Bool(value) => *value,
-            serde_json::Value::Number(value) => value.as_i64() == Some(1),
-            serde_json::Value::String(value) => matches!(
-                value.to_ascii_lowercase().as_str(),
-                "tls" | "true" | "1" | "reality"
-            ),
-            serde_json::Value::Object(value) => value
-                .get("enabled")
-                .and_then(serde_json::Value::as_bool)
-                .unwrap_or(true),
-            _ => false,
-        })
-    }) || node.option("reality-opts").is_some();
-    let insecure = ["insecure", "allowInsecure", "skip-cert-verify"]
-        .iter()
-        .any(|key| {
-            node.option(key).is_some_and(|value| match value {
-                serde_json::Value::Bool(value) => *value,
-                serde_json::Value::Number(value) => value.as_i64() == Some(1),
-                serde_json::Value::String(value) => matches!(
-                    value.to_ascii_lowercase().as_str(),
-                    "1" | "true" | "yes" | "on"
-                ),
-                _ => false,
-            })
-        });
-
-    if tls_enabled && insecure {
-        warnings.push(ImportWarning {
-            message: "TLS certificate verification is disabled. This makes interception by an untrusted network easier.".into(),
-            developer_detail: "The imported insecure/allowInsecure option disables peer certificate verification.".into(),
-        });
-    } else if matches!(node.protocol, Protocol::Vless | Protocol::Vmess)
-        && !tls_enabled
-        && node.option("pbk").is_none()
-        && node.option("publicKey").is_none()
-    {
-        warnings.push(ImportWarning {
-            message: "This link does not enable TLS or REALITY. Traffic protection depends on the proxy protocol and server configuration.".into(),
-            developer_detail: "No TLS or REALITY security mode was detected in the imported options.".into(),
-        });
-    }
-
     for core in CoreId::ALL {
         let compatibility = adapter(core).compatibility(node);
-        let warning = match compatibility.status {
+        let message = match compatibility.status {
             CompatibilityStatus::Supported => None,
             CompatibilityStatus::Unsupported => Some(format!(
                 "{} cannot apply every setting in this link. Choose another compatible core for this node.",
@@ -118,124 +36,43 @@ pub fn analyze(node: &ProxyNode) -> Vec<ImportWarning> {
                 core
             )),
         };
-        if let Some(message) = warning {
+        if let Some(message) = message {
             warnings.push(ImportWarning {
+                source: ImportWarningSource::CoreCompatibility,
+                category: match compatibility.status {
+                    CompatibilityStatus::Unsupported => ImportWarningCategory::UnsupportedSettings,
+                    CompatibilityStatus::Invalid => ImportWarningCategory::InvalidSettings,
+                    CompatibilityStatus::Supported => {
+                        unreachable!("supported compatibility has no warning")
+                    }
+                },
+                severity: match compatibility.status {
+                    CompatibilityStatus::Unsupported => WarningSeverity::Warning,
+                    CompatibilityStatus::Invalid => WarningSeverity::High,
+                    CompatibilityStatus::Supported => {
+                        unreachable!("supported compatibility has no warning")
+                    }
+                },
                 message,
-                developer_detail: compatibility.reason.unwrap_or_else(|| {
+                developer_detail: Some(compatibility.reason.unwrap_or_else(|| {
                     "The adapter could not validate this option combination.".into()
-                }),
+                })),
+                location: None,
+                importer_id: Some("proxyctl-core-compatibility".into()),
             });
         }
     }
     warnings
 }
 
-fn collect_nested_option_keys<'a>(value: &'a serde_json::Value, keys: &mut Vec<&'a str>) {
-    match value {
-        serde_json::Value::Object(object) => {
-            for (key, value) in object {
-                keys.push(key);
-                collect_nested_option_keys(value, keys);
-            }
-        }
-        serde_json::Value::Array(values) => {
-            for value in values {
-                collect_nested_option_keys(value, keys);
-            }
-        }
-        _ => {}
-    }
-}
-
-fn matching_keys(keys: &[&str], predicate: fn(&str) -> bool) -> Vec<String> {
-    keys.iter()
-        .filter(|key| predicate(key))
-        .map(|key| key.to_string())
-        .collect()
-}
-
-fn normalized_key(key: &str) -> String {
-    let mut normalized = String::with_capacity(key.len());
-    for (index, character) in key.trim().chars().enumerate() {
-        if character.is_ascii_uppercase() && index > 0 {
-            normalized.push('-');
-        }
-        normalized.push(character.to_ascii_lowercase());
-    }
-    normalized.replace(['_', ' '], "-")
-}
-
-fn is_identity_key(key: &str) -> bool {
-    matches!(
-        normalized_key(key).as_str(),
-        "email"
-            | "e-mail"
-            | "username"
-            | "user-name"
-            | "user-id"
-            | "userid"
-            | "account"
-            | "account-id"
-            | "client-id"
-            | "device-id"
-            | "device-name"
-            | "machine-id"
-            | "peer-id"
-            | "owner"
-            | "phone"
-            | "phone-number"
-            | "mac-address"
-            | "hardware-id"
-            | "serial-number"
-            | "subscriber-id"
-    )
-}
-
-fn is_credential_key(key: &str) -> bool {
-    matches!(
-        normalized_key(key).as_str(),
-        "password"
-            | "passwd"
-            | "passphrase"
-            | "token"
-            | "access-token"
-            | "refresh-token"
-            | "auth"
-            | "authorization"
-            | "private-key"
-            | "privatekey"
-            | "client-key"
-            | "clientkey"
-            | "client-cert"
-            | "client-certificate"
-            | "certificate"
-            | "cert"
-            | "psk"
-            | "secret"
-            | "api-key"
-            | "apikey"
-    )
-}
-
-fn is_private_endpoint(server: &str) -> bool {
-    let Ok(address) = server.parse::<IpAddr>() else {
-        return false;
-    };
-    match address {
-        IpAddr::V4(address) => {
-            address.is_private() || address.is_loopback() || address.is_link_local()
-        }
-        IpAddr::V6(address) => {
-            address.is_loopback() || address.is_unique_local() || address.is_unicast_link_local()
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    #[cfg(any(feature = "import-share-link", feature = "import-mihomo"))]
     use super::*;
+    #[cfg(feature = "import-share-link")]
     use crate::parser::parse_proxy_url;
 
+    #[cfg(feature = "import-share-link")]
     #[test]
     fn warns_about_disabled_certificate_verification_without_echoing_secrets() {
         let node = parse_proxy_url(
@@ -243,91 +80,100 @@ mod tests {
         )
         .unwrap();
         let warnings = analyze(&node);
-        assert!(warnings.iter().any(|warning| {
-            warning
-                .message
-                .contains("certificate verification is disabled")
-        }));
+        assert!(warnings.iter().any(
+            |w| w.message.contains("certificate verification is disabled")
+                && w.source == ImportWarningSource::Security
+                && w.category == ImportWarningCategory::InsecureTls
+        ));
         assert!(!format!("{warnings:?}").contains("super-secret"));
     }
 
+    #[cfg(feature = "import-mihomo")]
     #[test]
-    fn recognizes_mihomo_tls_object_and_skip_cert_verify_warning() {
-        let node = crate::parser::mihomo::parse_profile(
-            "proxies:
- - type: vless
-   server: edge.invalid
-   port: 443
-   uuid: synthetic
-   tls: {enabled: true}
-   skip-cert-verify: true
-",
-        )
-        .unwrap()
-        .remove(0);
-        let warnings = analyze(&node);
-        assert!(warnings.iter().any(|warning| {
-            warning
-                .message
-                .contains("certificate verification is disabled")
-        }));
+    fn recognizes_mihomo_boolean_tls_and_skip_cert_verify_warning() {
+        let node=crate::parser::mihomo::parse_profile("proxies:\n - type: vless\n   server: edge.invalid\n   port: 443\n   uuid: synthetic\n   tls: true\n   servername: tls.edge.invalid\n   skip-cert-verify: true\n").unwrap().remove(0);
+        assert!(
+            analyze(&node)
+                .iter()
+                .any(|w| w.message.contains("certificate verification is disabled"))
+        );
     }
 
+    #[cfg(feature = "import-share-link")]
     #[test]
     fn reports_core_specific_compatibility() {
         let node = parse_proxy_url(
             "vless://11111111-1111-4111-8111-111111111111@example.test:443?type=xhttp&mode=auto",
         )
         .unwrap();
-        let warnings = analyze(&node);
         assert!(
-            warnings
+            analyze(&node)
                 .iter()
-                .any(|warning| warning.message.contains("sing-box cannot apply"))
+                .any(|w| w.message.contains("sing-box cannot apply")
+                    && w.source == ImportWarningSource::CoreCompatibility
+                    && w.category == ImportWarningCategory::UnsupportedSettings)
         );
     }
 
+    #[cfg(feature = "import-share-link")]
     #[test]
-    fn warns_about_identity_bearing_and_credential_settings_without_values() {
-        let node = parse_proxy_url(
-            "vless://11111111-1111-4111-8111-111111111111@edge.example:443?security=tls&client-id=private-account-123&email=person%40example.invalid&client-key=TOP-SECRET-KEY",
-        )
-        .unwrap();
+    fn classifies_invalid_core_settings_separately_from_unsupported_settings() {
+        let node=parse_proxy_url("vless://11111111-1111-4111-8111-111111111111@example.test:443?pcs=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef").unwrap();
+        assert!(
+            analyze(&node)
+                .iter()
+                .any(|w| w.source == ImportWarningSource::CoreCompatibility
+                    && w.category == ImportWarningCategory::InvalidSettings
+                    && w.message.contains("rejected this link's settings"))
+        );
+    }
+
+    #[cfg(feature = "import-share-link")]
+    #[test]
+    fn security_and_core_warnings_share_one_redacted_contract() {
+        let node=parse_proxy_url("vless://11111111-1111-4111-8111-111111111111@edge.example:443?security=tls&client-id=private-account-123&email=person%40example.invalid&client-key=TOP-SECRET-KEY").unwrap();
         let warnings = analyze(&node);
         let rendered = format!("{warnings:?}");
         assert!(
             warnings
                 .iter()
-                .any(|warning| warning.message.contains("account or device identifiers"))
+                .any(|w| w.category == ImportWarningCategory::IdentityExposure)
         );
-        assert!(warnings.iter().any(|warning| {
-            warning
-                .message
-                .contains("private credentials or key material")
-        }));
+        assert!(
+            warnings
+                .iter()
+                .any(|w| w.category == ImportWarningCategory::CredentialExposure)
+        );
         assert!(rendered.contains("client-id"));
-        assert!(!rendered.contains("private-account-123"));
-        assert!(!rendered.contains("person@example.invalid"));
-        assert!(!rendered.contains("TOP-SECRET-KEY"));
+        for secret in [
+            "private-account-123",
+            "person@example.invalid",
+            "TOP-SECRET-KEY",
+        ] {
+            assert!(!rendered.contains(secret));
+        }
+        assert!(
+            warnings
+                .iter()
+                .filter(|w| w.source == ImportWarningSource::CoreCompatibility)
+                .all(|w| !w
+                    .developer_detail
+                    .as_deref()
+                    .unwrap_or_default()
+                    .contains("private-account-123"))
+        );
     }
 
-    #[test]
-    fn detects_camel_case_identity_and_credential_option_names() {
-        let keys = ["deviceId", "accountId", "privateKey", "accessToken"];
-        assert!(keys.iter().any(|key| is_identity_key(key)));
-        assert!(keys.iter().any(|key| is_credential_key(key)));
-        assert_eq!(normalized_key("privateKey"), "private-key");
-    }
-
+    #[cfg(feature = "import-share-link")]
     #[test]
     fn warns_when_imported_endpoint_exposes_private_network_address() {
         let node = parse_proxy_url("socks://user:password@192.168.10.4:1080").unwrap();
         let warnings = analyze(&node);
-        assert!(warnings.iter().any(|warning| {
-            warning
-                .message
-                .contains("private, loopback, or link-local IP address")
-        }));
+        assert!(
+            warnings
+                .iter()
+                .any(|w| w.category == ImportWarningCategory::PrivateEndpoint)
+        );
         assert!(!format!("{warnings:?}").contains("192.168.10.4"));
     }
 }

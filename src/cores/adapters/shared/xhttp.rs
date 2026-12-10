@@ -35,6 +35,7 @@ pub(crate) fn normalize_xhttp_extra(
                 .as_object()
                 .ok_or_else(|| "XHTTP extra settings must be a JSON object".to_owned())?;
             const ALLOWED: &[&str] = &[
+                "mode",
                 "headers",
                 "xPaddingBytes",
                 "xPaddingObfsMode",
@@ -55,6 +56,7 @@ pub(crate) fn normalize_xhttp_extra(
                 "noGRPCHeader",
                 "scMaxEachPostBytes",
                 "scMinPostsIntervalMs",
+                "scStreamUpServerSecs",
                 "xmux",
             ];
             if let Some(key) = object.keys().find(|key| !ALLOWED.contains(&key.as_str())) {
@@ -80,6 +82,7 @@ pub(crate) fn normalize_xhttp_extra(
                 }
             }
             const STRING_KEYS: &[&str] = &[
+                "mode",
                 "xPaddingKey",
                 "xPaddingHeader",
                 "xPaddingPlacement",
@@ -104,6 +107,7 @@ pub(crate) fn normalize_xhttp_extra(
                 "uplinkChunkSize",
                 "scMaxEachPostBytes",
                 "scMinPostsIntervalMs",
+                "scStreamUpServerSecs",
             ];
             for key in RANGE_KEYS {
                 if object

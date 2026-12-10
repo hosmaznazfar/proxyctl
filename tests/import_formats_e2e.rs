@@ -1,3 +1,12 @@
+#![cfg(all(
+    feature = "import-share-link",
+    feature = "import-sing-box",
+    feature = "import-xray",
+    feature = "import-sip008",
+    feature = "import-mihomo",
+    feature = "import-ovpn"
+))]
+
 //! Synthetic end-to-end importer tests: file decoding, persistence, warnings and diagnostics.
 
 use std::fs;
@@ -20,6 +29,37 @@ fn import_fixture(
     (dir, source, database)
 }
 
+#[cfg(feature = "import-mobile-cleartext")]
+#[test]
+fn napsternetv_npvt1_imports_end_to_end_with_crypto_and_lock_warnings() {
+    let bytes = include_bytes!(
+        "../../proxy-importers/crates/proxy-import-mobile-cleartext/tests/fixtures/npvt1-three-chunk.npvt"
+    );
+    let dir = tempdir().unwrap();
+    let source = dir.path().join("reference.npvt");
+    let database = dir.path().join("proxyctl.redb");
+    fs::write(&source, bytes).unwrap();
+
+    let summary = import_file(&database, &source).unwrap();
+    assert_eq!(summary.added, 1);
+    assert_eq!(summary.invalid, 0);
+    assert!(summary.warnings.iter().any(|warning| {
+        warning
+            .warning
+            .message
+            .contains("without an authentication tag")
+    }));
+    assert!(summary.warnings.iter().any(|warning| {
+        warning
+            .warning
+            .message
+            .contains("cannot be enforced outside NPV Tunnel")
+    }));
+    let nodes = list_nodes(&database, false).unwrap();
+    assert_eq!(nodes.len(), 1);
+    assert_eq!(nodes[0].node.server, "edge.example");
+}
+
 #[test]
 fn mihomo_yaml_import_persists_safe_node_and_tls_warning() {
     let yaml = r#"proxies:
@@ -28,9 +68,8 @@ fn mihomo_yaml_import_persists_safe_node_and_tls_warning() {
     server: fixture.invalid
     port: 443
     uuid: 11111111-1111-4111-8111-111111111111
-    tls:
-      enabled: true
-      servername: tls.fixture.invalid
+    tls: true
+    servername: tls.fixture.invalid
     skip-cert-verify: true
     ws-opts:
       path: /synthetic
@@ -216,7 +255,7 @@ fn repeat_import_reports_duplicate_instead_of_adding_another_record() {
 fn structured_and_mihomo_imports_are_checked_against_every_adapter() {
     let sing_box = r#"{"outbounds":[{"type":"vless","server":"singbox.fixture.invalid","server_port":443,"uuid":"synthetic-id","tls":{"enabled":true,"server_name":"tls.fixture.invalid","alpn":["h2"],"insecure":false},"transport":{"type":"ws","path":"/fixture","headers":{"Host":"ws.fixture.invalid"}}}]}"#;
     let xray = r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"xray.fixture.invalid","port":443,"users":[{"id":"synthetic-id"}]}]},"streamSettings":{"network":"ws","wsSettings":{"path":"/fixture","headers":{"Host":"ws.fixture.invalid"}},"security":"tls","tlsSettings":{"serverName":"tls.fixture.invalid","alpn":["h2"],"allowInsecure":false}}}]}"#;
-    let mihomo_yaml = "proxies:\n  - type: vless\n    server: mihomo.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls:\n      enabled: true\n      servername: tls.fixture.invalid\n      alpn: [h2]\n    ws-opts:\n      path: /fixture\n      headers:\n        Host: ws.fixture.invalid\n";
+    let mihomo_yaml = "proxies:\n  - type: vless\n    server: mihomo.fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    tls: true\n    servername: tls.fixture.invalid\n    alpn: [h2]\n    ws-opts:\n      path: /fixture\n      headers:\n        Host: ws.fixture.invalid\n";
     let nodes = [
         structured::parse_profile(sing_box).unwrap().remove(0),
         structured::parse_profile(xray).unwrap().remove(0),
@@ -273,7 +312,7 @@ fn structured_and_mihomo_imports_are_checked_against_every_adapter() {
 
 #[test]
 fn structured_decoders_fail_closed_on_unmapped_nested_settings() {
-    let sing_box = r#"{"outbounds":[{"type":"vless","server":"fixture.invalid","server_port":443,"uuid":"synthetic-id","tls":{"enabled":true,"ech":{"enabled":true}}}]}"#;
+    let sing_box = r#"{"outbounds":[{"type":"vless","server":"fixture.invalid","server_port":443,"uuid":"synthetic-id","tls":{"enabled":true,"unmapped":{"enabled":true}}}]}"#;
     let xray = r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"fixture.invalid","port":443,"users":[{"id":"synthetic-id"}]}]},"streamSettings":{"network":"tcp","sockopt":{"mark":123}}}]}"#;
     let mihomo = "proxies:\n  - type: vless\n    server: fixture.invalid\n    port: 443\n    uuid: synthetic-id\n    ws-opts:\n      path: /fixture\n      headers:\n        Host: ws.fixture.invalid\n        X-Unsupported: value\n";
     let xray_multiple_users = r#"{"outbounds":[{"protocol":"vless","settings":{"vnext":[{"address":"fixture.invalid","port":443,"users":[{"id":"one"},{"id":"two"}]}]}}]}"#;
@@ -377,6 +416,8 @@ fn sip008_plugin_import_persists_option_and_reports_per_core_support() {
         warning
             .warning
             .developer_detail
+            .as_deref()
+            .unwrap_or_default()
             .contains("does not implement Shadowsocks SIP003 plugins")
     }));
 
@@ -723,6 +764,31 @@ fn shadowsocksr_uri_and_mihomo_yaml_import_generate_mihomo_config() {
 }
 
 #[test]
+fn generic_client_url_protocols_are_retained_but_never_claim_core_support() {
+    use proxyctl::{cores::adapters::CompatibilityStatus, parser::parse_proxy_url};
+
+    let links = [
+        "shadowtls://synthetic-user:synthetic-password@shadow.fixture.invalid:443",
+        "openconnect://synthetic-user:synthetic-password@oc.fixture.invalid:443",
+        "dnstt://synthetic-user:synthetic-password@dnstt.fixture.invalid:443",
+        "vaydns://synthetic-user:synthetic-password@vay.fixture.invalid:443",
+        "masterdns://synthetic-user:synthetic-password@master.fixture.invalid:443",
+        "pingtunnel://synthetic-user:synthetic-password@ping.fixture.invalid:443",
+        "chain://synthetic-user:synthetic-password@chain.fixture.invalid:443",
+    ];
+    for link in links {
+        let node = parse_proxy_url(link).unwrap_or_else(|error| panic!("{link}: {error:?}"));
+        for core in [CoreId::SingBox, CoreId::Xray, CoreId::Mihomo] {
+            assert_eq!(
+                adapter(core).compatibility(&node).status,
+                CompatibilityStatus::Unsupported,
+                "{core:?} unexpectedly accepted {link}"
+            );
+        }
+    }
+}
+
+#[test]
 fn naiveproxy_uri_and_native_imports_generate_supported_core_configs() {
     use proxyctl::{domain::Protocol, parser::parse_proxy_url};
     let uri = "naive+https://fixture-user:synthetic-password@naive.fixture.invalid:443?sni=tls.fixture.invalid&alpn=h2";
@@ -735,34 +801,37 @@ fn naiveproxy_uri_and_native_imports_generate_supported_core_configs() {
         xray.status,
         proxyctl::cores::adapters::CompatibilityStatus::Unsupported
     );
-    for core in [CoreId::SingBox, CoreId::Mihomo] {
-        let compatibility = adapter(core).compatibility(&node);
-        assert!(
-            compatibility.is_supported(),
-            "{core:?}: {:?}",
-            compatibility.reason
-        );
-        let generated = adapter(core).generate_config(&node).unwrap();
-        let config: serde_json::Value = serde_json::from_slice(&generated.content).unwrap();
-        let proxy = if core == CoreId::SingBox {
-            &config["outbounds"][0]
-        } else {
-            &config["proxies"][0]
-        };
-        assert_eq!(proxy["username"], "fixture-user");
-        assert_eq!(proxy["password"], "synthetic-password");
-    }
+    let compatibility = adapter(CoreId::SingBox).compatibility(&node);
+    assert!(compatibility.is_supported(), "{:?}", compatibility.reason);
+    let generated = adapter(CoreId::SingBox).generate_config(&node).unwrap();
+    let config: serde_json::Value = serde_json::from_slice(&generated.content).unwrap();
+    assert_eq!(config["outbounds"][0]["username"], "fixture-user");
+    assert_eq!(config["outbounds"][0]["password"], "synthetic-password");
+    assert_eq!(
+        adapter(CoreId::Mihomo).compatibility(&node).status,
+        proxyctl::cores::adapters::CompatibilityStatus::Unsupported
+    );
+    let naive_quic =
+        parse_proxy_url("naive+quic://fixture-user:synthetic-password@naive.fixture.invalid:443")
+            .unwrap();
+    assert_eq!(
+        adapter(CoreId::SingBox).compatibility(&naive_quic).status,
+        proxyctl::cores::adapters::CompatibilityStatus::Unsupported
+    );
 
     let sing_box = r#"{"outbounds":[{"type":"naive","tag":"naive-sb","server":"sb-naive.fixture.invalid","server_port":443,"username":"fixture-user","password":"synthetic-password","tls":{"enabled":true,"server_name":"tls.fixture.invalid","alpn":["h2"]}}]}"#;
     let parsed = structured::parse_profile(sing_box).unwrap();
     assert_eq!(parsed.len(), 1);
     assert_eq!(parsed[0].protocol, Protocol::Naive);
     let mihomo = "proxies:\n  - name: naive-yaml\n    type: naive\n    server: mihomo-naive.fixture.invalid\n    port: 443\n    username: fixture-user\n    password: synthetic-password\n    sni: tls.fixture.invalid\n    alpn: [h2]\n";
-    let parsed = mihomo::parse_profile(mihomo).unwrap();
-    assert_eq!(parsed.len(), 1);
-    assert_eq!(parsed[0].protocol, Protocol::Naive);
-    let compatibility = adapter(CoreId::Mihomo).compatibility(&parsed[0]);
-    assert!(compatibility.is_supported(), "{:?}", compatibility.reason);
+    let parsed = mihomo::parse_profile_detailed(mihomo).unwrap();
+    assert!(parsed.nodes.is_empty());
+    assert_eq!(parsed.skipped.len(), 1);
+    assert!(
+        parsed.skipped[0]
+            .reason
+            .contains("do not support this proxy type")
+    );
 }
 
 #[test]
@@ -913,36 +982,33 @@ fn juicity_uri_and_native_imports_generate_supported_core_configs() {
         adapter(CoreId::Xray).compatibility(&node).status,
         proxyctl::cores::adapters::CompatibilityStatus::Unsupported
     );
-    for core in [CoreId::SingBox, CoreId::Mihomo] {
-        let compatibility = adapter(core).compatibility(&node);
-        assert!(
-            compatibility.is_supported(),
-            "{core:?}: {:?}",
-            compatibility.reason
-        );
-        let generated = adapter(core).generate_config(&node).unwrap();
-        let config: serde_json::Value = serde_json::from_slice(&generated.content).unwrap();
-        let proxy = if core == CoreId::SingBox {
-            &config["outbounds"][0]
-        } else {
-            &config["proxies"][0]
-        };
-        assert_eq!(proxy["uuid"], "11111111-1111-4111-8111-111111111111");
-        assert_eq!(proxy["password"], "synthetic-password");
-    }
+    let compatibility = adapter(CoreId::SingBox).compatibility(&node);
+    assert!(compatibility.is_supported(), "{:?}", compatibility.reason);
+    let generated = adapter(CoreId::SingBox).generate_config(&node).unwrap();
+    let config: serde_json::Value = serde_json::from_slice(&generated.content).unwrap();
+    assert_eq!(
+        config["outbounds"][0]["uuid"],
+        "11111111-1111-4111-8111-111111111111"
+    );
+    assert_eq!(config["outbounds"][0]["password"], "synthetic-password");
+    assert_eq!(
+        adapter(CoreId::Mihomo).compatibility(&node).status,
+        proxyctl::cores::adapters::CompatibilityStatus::Unsupported
+    );
 
     let sing_box = r#"{"outbounds":[{"type":"juicity","tag":"juicity-sb","server":"sb-juicity.fixture.invalid","server_port":443,"uuid":"11111111-1111-4111-8111-111111111111","password":"synthetic-password","congestion_control":"bbr","tls":{"enabled":true,"server_name":"tls.fixture.invalid","alpn":["h3"]}}]}"#;
     let parsed = structured::parse_profile(sing_box).unwrap();
     assert_eq!(parsed.len(), 1);
     assert_eq!(parsed[0].protocol, Protocol::Juicity);
     let mihomo = "proxies:\n  - name: juicity-yaml\n    type: juicity\n    server: mihomo-juicity.fixture.invalid\n    port: 443\n    uuid: 11111111-1111-4111-8111-111111111111\n    password: synthetic-password\n    congestion-controller: bbr\n    sni: tls.fixture.invalid\n    alpn: [h3]\n";
-    let parsed = mihomo::parse_profile(mihomo).unwrap();
-    assert_eq!(parsed.len(), 1);
-    assert_eq!(parsed[0].protocol, Protocol::Juicity);
-    assert_eq!(parsed[0].option("congestion_control").unwrap(), "bbr");
-    let generated = adapter(CoreId::Mihomo).generate_config(&parsed[0]).unwrap();
-    let config: serde_json::Value = serde_json::from_slice(&generated.content).unwrap();
-    assert_eq!(config["proxies"][0]["congestion-controller"], "bbr");
+    let parsed = mihomo::parse_profile_detailed(mihomo).unwrap();
+    assert!(parsed.nodes.is_empty());
+    assert_eq!(parsed.skipped.len(), 1);
+    assert!(
+        parsed.skipped[0]
+            .reason
+            .contains("do not support this proxy type")
+    );
 }
 
 #[test]
@@ -1303,11 +1369,24 @@ fn mihomo_known_non_node_protocols_report_specific_safe_skip_reason() {
     let parsed = mihomo::parse_profile_detailed(yaml).unwrap();
     assert!(parsed.nodes.is_empty());
     assert_eq!(parsed.skipped.len(), 9);
-    assert!(
-        parsed.skipped[..8]
-            .iter()
-            .all(|entry| entry.reason.contains("requires chained outbounds"))
-    );
+    for index in [0, 1, 2, 3, 7] {
+        assert!(
+            parsed.skipped[index]
+                .reason
+                .contains("do not support this proxy type"),
+            "{}: {}",
+            index,
+            parsed.skipped[index].reason
+        );
+    }
+    for index in [4, 5, 6] {
+        assert!(
+            parsed.skipped[index].reason.contains("overlay outbound"),
+            "{}: {}",
+            index,
+            parsed.skipped[index].reason
+        );
+    }
     assert!(
         parsed.skipped[8]
             .reason

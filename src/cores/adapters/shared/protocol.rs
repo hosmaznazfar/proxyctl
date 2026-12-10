@@ -116,6 +116,13 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         "shadow_tls_opts",
         "restls_opts",
         "jls_opts",
+        "finalmask",
+        "grpcIdleTimeout",
+        "grpcHealthCheckTimeout",
+        "grpcInitialWindowsSize",
+        "grpcPermitWithoutStream",
+        "headers",
+        "mux",
     ];
     const VMESS_OPTIONS: &[&str] = &[
         "security",
@@ -125,6 +132,7 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         "scy",
         "net",
         "type",
+        "headerType",
         "host",
         "path",
         "headers",
@@ -155,12 +163,19 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         "shadow_tls_opts",
         "restls_opts",
         "jls_opts",
+        "finalmask",
+        "grpcIdleTimeout",
+        "grpcHealthCheckTimeout",
+        "grpcInitialWindowsSize",
+        "grpcPermitWithoutStream",
+        "mux",
     ];
     const TROJAN_OPTIONS: &[&str] = &[
         "security",
         "tls",
         "sni",
         "type",
+        "headerType",
         "host",
         "path",
         "serviceName",
@@ -189,6 +204,13 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         "shadow_tls_opts",
         "restls_opts",
         "jls_opts",
+        "finalmask",
+        "grpcIdleTimeout",
+        "grpcHealthCheckTimeout",
+        "grpcInitialWindowsSize",
+        "grpcPermitWithoutStream",
+        "headers",
+        "mux",
     ];
     const SHADOWSOCKSR_OPTIONS: &[&str] = &[
         "protocol",
@@ -273,9 +295,9 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         Protocol::Hysteria => HYSTERIA_OPTIONS,
         Protocol::Tuic => TUIC_OPTIONS,
         Protocol::AnyTls => ANYTLS_OPTIONS,
-        Protocol::Shadowsocks => &["plugin", "fp"],
+        Protocol::Shadowsocks => &["plugin", "fp", "type", "headerType", "host", "path", "mux"],
         Protocol::ShadowsocksR => SHADOWSOCKSR_OPTIONS,
-        Protocol::Socks | Protocol::Http => &[],
+        Protocol::Socks | Protocol::Http => &["mux"],
         Protocol::Naive => &[
             "sni",
             "security",
@@ -284,6 +306,7 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
             "insecure",
             "allowInsecure",
             "fp",
+            "transport",
         ],
         Protocol::WireGuard => &[
             "local_address",
@@ -409,8 +432,26 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
             "fp",
             "congestion_control",
         ],
+        Protocol::ShadowTls
+        | Protocol::OpenConnect
+        | Protocol::Dnstt
+        | Protocol::VayDns
+        | Protocol::MasterDns
+        | Protocol::PingTunnel
+        | Protocol::Chain => &[],
     };
     reject_unknown_options(node, supported)?;
+    if node.protocol == Protocol::Vless
+        && let Some(header_type) = option_string(node, "headerType")
+        && header_type != "none"
+    {
+        if option_string(node, "type").unwrap_or("tcp") != "tcp" {
+            return Err("VLESS headerType is only valid for TCP transport".into());
+        }
+        if header_type != "http" {
+            return Err("VLESS TCP header types other than http or none are not supported".into());
+        }
+    }
     if node.protocol == Protocol::OpenVpn {
         if option_string(node, "ca").is_none_or(str::is_empty) {
             return Err("OpenVPN requires CA certificate content".into());
@@ -564,6 +605,8 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
             "qq",
             "random",
             "randomized",
+            "randomized-noalpn",
+            "unsafe",
         ];
         if !SUPPORTED_FINGERPRINTS.contains(&fingerprint) {
             return Err(
@@ -949,17 +992,6 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
     }
 
     if node.protocol == Protocol::Vless {
-        if let Some(value) = node.option("headerType") {
-            let header_type = value
-                .as_str()
-                .ok_or_else(|| "VLESS TCP headerType must be a string".to_owned())?;
-            if !matches!(&transport.kind, TransportKind::Tcp) {
-                return Err("VLESS TCP headerType is only valid for TCP transport".into());
-            }
-            if !header_type.eq_ignore_ascii_case("none") {
-                return Err("VLESS TCP header types other than none are not supported yet".into());
-            }
-        }
         if option_string(node, "flow").is_some_and(|value| value != "xtls-rprx-vision") {
             return Err("only VLESS xtls-rprx-vision flow is currently mapped".into());
         }
@@ -1038,24 +1070,33 @@ mod tests {
     }
 
     #[test]
-    fn vless_tcp_header_type_other_than_none_is_not_silently_accepted() {
+    fn vless_tcp_http_header_type_is_valid_for_tcp_transport() {
         let node = parse_proxy_url(
             "vless://11111111-1111-4111-8111-111111111111@example.com:443?type=tcp&headerType=http",
         )
         .unwrap();
 
-        let error = validate_common(&node).unwrap_err();
-        assert!(error.contains("header types other than none are not supported"));
+        assert!(validate_common(&node).is_ok());
     }
 
     #[test]
-    fn vless_tcp_header_type_is_rejected_for_non_tcp_transports() {
+    fn vless_tcp_http_header_type_is_rejected_for_non_tcp_transports() {
         let node = parse_proxy_url(
-            "vless://11111111-1111-4111-8111-111111111111@example.com:443?type=ws&headerType=none",
+            "vless://11111111-1111-4111-8111-111111111111@example.com:443?type=ws&headerType=http",
         )
         .unwrap();
 
         let error = validate_common(&node).unwrap_err();
         assert!(error.contains("only valid for TCP transport"));
+    }
+
+    #[test]
+    fn vless_header_type_none_is_a_noop_for_non_tcp_transports() {
+        let node = parse_proxy_url(
+            "vless://11111111-1111-4111-8111-111111111111@example.com:443?type=ws&headerType=none",
+        )
+        .unwrap();
+
+        assert!(validate_common(&node).is_ok());
     }
 }

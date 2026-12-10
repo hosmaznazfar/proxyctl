@@ -16,13 +16,15 @@ const CLIENT_FINGERPRINTS: &[&str] = &[
     "qq",
     "random",
     "randomized",
+    "randomized-noalpn",
+    "unsafe",
 ];
 
 fn validate_client_fingerprint(fingerprint: &str) -> Result<(), String> {
     if fingerprint.is_empty() || CLIENT_FINGERPRINTS.contains(&fingerprint) {
         return Ok(());
     }
-    Err("unsupported TLS client fingerprint; choose chrome, firefox, safari, ios, android, edge, 360, qq, random, randomized, or empty".into())
+    Err("unsupported TLS client fingerprint; choose chrome, firefox, safari, ios, android, edge, 360, qq, random, randomized, randomized-noalpn, unsafe, or empty".into())
 }
 
 /// Collect ALPN identifiers from URI query values or structured VMess arrays.

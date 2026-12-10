@@ -506,6 +506,101 @@ fn xhttp_extra_settings_map_to_xray_and_mihomo_native_schemas() {
 }
 
 #[test]
+fn xray_preserves_v2rayn_finalmask_and_extended_grpc_settings() {
+    let mut xhttp = parse_proxy_url(
+        "vless://11111111-1111-4111-8111-111111111111@example.com:443?type=xhttp&mode=auto&path=%2Fxhttp",
+    )
+    .unwrap();
+    let finalmask = serde_json::json!({
+        "quicParams": { "congestion": "bbr", "initStreamReceiveWindow": 65536 }
+    });
+    xhttp.option_entries.push(crate::domain::OptionEntry {
+        key: "finalmask".into(),
+        value: finalmask.clone(),
+    });
+    xhttp.option_entries.push(crate::domain::OptionEntry {
+        key: "extra".into(),
+        value: serde_json::json!({ "mode": "auto", "xPaddingBytes": "100-1000" }),
+    });
+    let xhttp_config = adapter(CoreId::Xray).generate_config(&xhttp).unwrap();
+    let xhttp_document: Value = serde_json::from_slice(&xhttp_config.content).unwrap();
+    assert_eq!(
+        xhttp_document["outbounds"][0]["streamSettings"]["finalmask"],
+        finalmask
+    );
+    assert_eq!(
+        xhttp_document["outbounds"][0]["streamSettings"]["xhttpSettings"]["extra"]["mode"],
+        "auto"
+    );
+    assert_eq!(
+        xhttp_document["outbounds"][0]["streamSettings"]["xhttpSettings"]["extra"]["xPaddingBytes"],
+        "100-1000"
+    );
+    for core in [CoreId::SingBox, CoreId::Mihomo] {
+        assert_eq!(
+            adapter(core).compatibility(&xhttp).status,
+            CompatibilityStatus::Unsupported,
+            "{core} must not silently discard Xray finalmask"
+        );
+    }
+
+    let mut grpc = parse_proxy_url(
+        "vless://11111111-1111-4111-8111-111111111111@example.com:443?type=grpc&serviceName=proxy.Service",
+    )
+    .unwrap();
+    grpc.option_entries.push(crate::domain::OptionEntry {
+        key: "grpcInitialWindowsSize".into(),
+        value: serde_json::json!(65536),
+    });
+    grpc.option_entries.push(crate::domain::OptionEntry {
+        key: "grpcPermitWithoutStream".into(),
+        value: serde_json::json!(true),
+    });
+    let grpc_config = adapter(CoreId::Xray).generate_config(&grpc).unwrap();
+    let grpc_document: Value = serde_json::from_slice(&grpc_config.content).unwrap();
+    assert_eq!(
+        grpc_document["outbounds"][0]["streamSettings"]["grpcSettings"]["initial_windows_size"],
+        65536
+    );
+    assert_eq!(
+        grpc_document["outbounds"][0]["streamSettings"]["grpcSettings"]["permit_without_stream"],
+        true
+    );
+    for core in [CoreId::SingBox, CoreId::Mihomo] {
+        assert_eq!(
+            adapter(core).compatibility(&grpc).status,
+            CompatibilityStatus::Unsupported,
+            "{core} must not silently discard Xray extended gRPC settings"
+        );
+    }
+}
+
+#[test]
+fn xray_accepts_v2rayn_socks_mux_and_unsafe_tls_fingerprint() {
+    let mut socks =
+        parse_proxy_url("socks://synthetic-user:synthetic-pass@socks.example:1080").unwrap();
+    let mux = serde_json::json!({ "enabled": false, "concurrency": -1 });
+    socks.option_entries.push(crate::domain::OptionEntry {
+        key: "mux".into(),
+        value: mux.clone(),
+    });
+    let socks_config = adapter(CoreId::Xray).generate_config(&socks).unwrap();
+    let socks_document: Value = serde_json::from_slice(&socks_config.content).unwrap();
+    assert_eq!(socks_document["outbounds"][0]["mux"], mux);
+
+    let tls = parse_proxy_url(
+        "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&sni=example.com&fp=unsafe",
+    )
+    .unwrap();
+    let tls_config = adapter(CoreId::Xray).generate_config(&tls).unwrap();
+    let tls_document: Value = serde_json::from_slice(&tls_config.content).unwrap();
+    assert_eq!(
+        tls_document["outbounds"][0]["streamSettings"]["tlsSettings"]["fingerprint"],
+        "unsafe"
+    );
+}
+
+#[test]
 fn xhttp_extra_rejects_malformed_or_unknown_fields() {
     let malformed = parse_proxy_url(
         "vless://11111111-1111-4111-8111-111111111111@example.com:443?type=xhttp&extra=not-json",
@@ -696,6 +791,60 @@ fn websocket_path_and_explicit_early_data_must_not_conflict() {
         );
         assert!(adapter(core).generate_config(&node).is_err(), "{core}");
     }
+}
+
+#[test]
+fn xray_maps_tcp_http_header_and_other_cores_report_unsupported() {
+    let mut vless = parse_proxy_url(
+        "vless://11111111-1111-4111-8111-111111111111@example.com:443?encryption=none&type=tcp&headerType=http",
+    )
+    .unwrap();
+    vless.option_entries.push(crate::domain::OptionEntry {
+        key: "mux".into(),
+        value: serde_json::json!({
+            "enabled": true,
+            "concurrency": 8,
+            "xudpConcurrency": 16,
+            "xudpProxyUDP443": ""
+        }),
+    });
+    let vless_compatibility = adapter(CoreId::Xray).compatibility(&vless);
+    assert!(
+        vless_compatibility.is_supported(),
+        "{vless_compatibility:?}; options={:?}; entries={:?}",
+        vless.options,
+        vless.option_entries
+    );
+    for core in [CoreId::SingBox, CoreId::Mihomo] {
+        assert_eq!(
+            adapter(core).compatibility(&vless).status,
+            CompatibilityStatus::Unsupported,
+            "{core}"
+        );
+    }
+    let generated = adapter(CoreId::Xray).generate_config(&vless).unwrap();
+    let document: Value = serde_json::from_slice(&generated.content).unwrap();
+    assert_eq!(
+        document["outbounds"][0]["streamSettings"]["tcpSettings"]["header"]["type"],
+        "http"
+    );
+    assert_eq!(document["outbounds"][0]["mux"]["enabled"], true);
+
+    let shadowsocks = parse_proxy_url(
+        "ss://YWVzLTI1Ni1nY206cGFzc3dvcmQ=@example.com:443?type=tcp&headerType=http",
+    )
+    .unwrap();
+    assert!(
+        adapter(CoreId::Xray)
+            .compatibility(&shadowsocks)
+            .is_supported()
+    );
+    let generated = adapter(CoreId::Xray).generate_config(&shadowsocks).unwrap();
+    let document: Value = serde_json::from_slice(&generated.content).unwrap();
+    assert_eq!(
+        document["outbounds"][0]["streamSettings"]["tcpSettings"]["header"]["type"],
+        "http"
+    );
 }
 
 #[test]

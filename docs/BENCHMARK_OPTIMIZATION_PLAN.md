@@ -13,7 +13,7 @@ The optimization must improve elapsed time without sacrificing trustworthy measu
 
 The user's comparative observations are explicit product requirements:
 
-- **Throne is the latency reference:** prioritize low-overhead HTTP latency probes, prompt tunnel readiness, bounded concurrent probing, and short configurable latency timeouts. Do not copy a fastest-of-two policy; Proxyctl retries failures up to three total attempts and stops at the first success.
+- **Throne is the latency reference:** prioritize low-overhead HTTP latency probes, prompt tunnel readiness, bounded concurrent probing, and short configurable latency timeouts. Do not stop sampling after a successful probe; retain three independent latency/TCP samples and two independent download/upload samples.
 - **v2rayN is the throughput reference:** prioritize representative and repeatable download/upload measurements, accurate transfer accounting, useful progress, and a bounded timeout. Do not trade throughput accuracy for aggressive concurrency.
 - These are measurement-quality targets based on the user's own comparisons, not a claim that one project's implementation is universally superior.
 
@@ -24,9 +24,9 @@ The user's comparative observations are explicit product requirements:
 3. Never change system proxy settings, DNS, routes, firewall, TUN, or other network state.
 4. Keep benchmark inbounds loopback-only and ephemeral.
 5. Compatibility outcomes remain per node/core. Unsupported or Invalid means skip that node/core entirely; it must not poison a valid peer in a batch.
-6. In full mode, run up to three real-latency attempts first, stopping at success. Run download/upload only if latency succeeds. If all three attempts fail, persist throughput as `skipped` with `latency_gate`; do not send transfer requests.
+6. In full mode, collect three independent real-latency samples first. Run download/upload only if latency succeeds. If all three attempts fail, persist throughput as `skipped` with `latency_gate`; do not send transfer requests.
 7. Metric-only modes remain independent and continue to run only the explicitly selected metric.
-8. Keep up to three attempts per metric; stop at the first success and use the successful measurement. Quick defaults to a 1 MiB download, Accurate to 8 MiB; downloads are hard-capped at 32 MiB. Upload defaults to and is capped at 1 MiB. The transfer request timeout remains bounded and configurable; profile download budgets are 5 seconds (Quick) and 20 seconds (Accurate). Never represent failures as zero.
+8. Collect three independent latency/TCP samples and two independent download/upload samples; aggregate successful samples by median. Quick defaults to a 1 MiB download, Accurate to 8 MiB; downloads are hard-capped at 32 MiB. Upload defaults to and is capped at 1 MiB. The transfer request timeout remains bounded and configurable; profile download budgets are 5 seconds (Quick) and 20 seconds (Accurate). Never represent failures as zero.
 9. Keep redb closed during process execution and network I/O. Persist completed batch results after the managed child has stopped.
 10. Cancellation must stop and reap the exact managed child, preserve completed attempts, and record unfinished work as cancelled/interrupted.
 11. Do not expose credentials, raw URLs containing secrets, response bodies, generated configs, raw core logs, or raw transport diagnostics.
@@ -53,13 +53,13 @@ Core-first batching is intended to remove repeated process startup. It is not pe
 ### 3.2 Latency: Throne-inspired bounded concurrency
 
 - Probe independent node inbounds concurrently with a configurable, conservative limit. The CLI now accepts 1–3 workers (default 3), with a hard cap of 3; offline tests verify the cap. Real-world memory/socket behavior remains part of separately approved comparison.
-- Keep up to three real HTTP latency attempts per node, stopping at the first success.
+- Collect three independent real HTTP latency samples per node/core.
 - Current implementation creates an isolated client per node/probe and does not intentionally share clients across nodes; connection reuse/cold-connect methodology remains an offline review item. Define and test connection reuse explicitly.
 - Use a small response endpoint, disable redirects for consistent semantics, bound response-body draining, and measure until response headers (or a clearly documented response-completion point) are received.
 - Wait for each node's tunnel/inbound readiness before its first probe; do not use arbitrary long fixed sleeps as readiness checks.
 - Give latency its own shorter configurable timeout. Proposed initial default: 5 seconds, subject to local offline tests and later user-approved real-world evaluation.
 - One node's timeout/failure must not block unrelated nodes.
-- Report per-node progress and retain all up to three attempts, stopping at the first success; do not use a fastest-of-two shortcut.
+- Report per-node progress and retain all three independent latency/TCP samples and both independent throughput samples; do not stop after the first success.
 
 ### 3.3 Throughput: v2rayN-inspired accuracy, conservative execution
 
@@ -68,7 +68,7 @@ Download and upload are accuracy-sensitive and must not compete with one another
 - Only nodes that passed the full-mode latency gate are eligible.
 - Run one throughput transfer at a time by default, even while the batch core remains running.
 - Use explicit endpoint configuration and preserve user overrides.
-- Download: stream and count actual bytes; cap bytes; validate response status; retry early-close/read-failure outcomes up to three total attempts on fresh connections; Quick may retain a useful partial measurement after at least 16 KiB. Accurate retries incomplete transfers up to three total attempts and only accepts the configured byte cap. Calculate rate from actual transferred bytes and monotonic elapsed time.
+- Download: stream and count actual bytes; cap bytes; validate response status; collect two independent transfer samples on fresh connections; Quick may retain a useful partial measurement after at least 16 KiB. Accurate collects two independent transfer samples and only accepts a sample that reaches the configured byte cap. Calculate rate from actual transferred bytes and monotonic elapsed time.
 - Upload: use a bounded synthetic in-memory payload; measure the completed request/response exchange; require a successful server response; never send user files or credentials; bound response-body consumption.
 - Keep upload and download sizes independently configurable.
 - Emit throttled progress for active transfers without flooding the terminal.
@@ -80,7 +80,7 @@ Download and upload are accuracy-sensitive and must not compete with one another
 
 - Keep direct TCP ping separate from real HTTP latency.
 - Execute direct TCP probes with bounded concurrency across selected nodes.
-- Retain up to three attempts, stopping at the first success, bounded DNS/connect timeouts, and the existing direct target identity.
+- Retain three independent TCP samples, bounded DNS/connect timeouts, and the existing direct target identity.
 - Do not require a proxy core or affect the latency gate.
 
 ## 4. Async and concurrency decision
@@ -142,15 +142,15 @@ Acceptance: fake-child/fake-listener integration tests cover startup, partial re
 
 ### Stage 3 — concurrent latency and direct TCP (implemented and user-verified)
 - Add bounded concurrency with a hard maximum of 3 workers.
-- Preserve up to three attempts per metric, stopping at the first success.
+- Preserve three independent latency/TCP samples and two independent download/upload samples.
 - Use an independent five-second latency request deadline; throughput retains the configured request timeout.
 - On cancellation, stop the batch core to interrupt in-flight proxy requests and join workers before continuing cleanup.
 - Make direct TCP probes bounded-concurrent and separate.
 
-Acceptance: the hard worker cap has an offline unit test; deterministic fake-proxy tests must still verify all up to three attempts, stopping at the first success, failure isolation, prompt timeout/cancellation, and the latency gate. Stages 2–3 have been user-verified.
+Acceptance: the hard worker cap has an offline unit test; deterministic fake-proxy tests verify all independent samples, failure isolation, prompt timeout/cancellation, and the latency gate. Stages 2–3 have been user-verified.
 
 ### Stage 4 — throughput accuracy and progress (implementation committed; awaiting local verification)
-- Downloads stop at the configured cap; early-close/read-failed bodies are retried up to three total attempts on fresh connections. If none completes, the fastest partial attempt is retained only after 16 KiB, while smaller fragments remain failures. Progress snapshots include transferred/target bytes, elapsed time, and current rate.
+- Downloads stop at the configured cap; each independent transfer sample uses a fresh connection. Accurate incomplete transfers remain failures; Quick may retain a useful partial sample only after 16 KiB. Progress snapshots include transferred/target bytes, elapsed time, and current rate.
 - Upload timing begins before request transmission and ends after a successful HTTP response and bounded response-body consumption.
 - Keep throughput transfers sequential by default; preserve the configured throughput timeout and endpoint defaults.
 - Add separate persisted latency timeout and bounded concurrency settings; expose the latency timeout and 1–3 concurrency setting in the CLI.
@@ -260,4 +260,4 @@ The selected profile and effective stream, warm-up, byte, and duration settings 
 
 ### Accurate download retry policy
 
-Quick accepts a useful partial download after one attempt. Accurate retries an incomplete download up to three total attempts, stopping only when the configured byte cap is reached. Each Accurate attempt receives the full configured download duration; attempts are not divided into one shared duration. Latency, TCP-connect, and upload checks retry failures up to three total attempts and stop at the first success. Attempt history records only the attempts actually made.
+Quick accepts a useful partial download after one attempt. Accurate collects two independent download samples, each requiring the configured byte cap. Each Accurate attempt receives the full configured download duration; attempts are not divided into one shared duration. Latency and TCP-connect collect three independent samples; download and upload collect two. Attempt history records every sample actually made.

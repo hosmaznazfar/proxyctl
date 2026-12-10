@@ -452,9 +452,9 @@ fn empty_shadowsocks_plugin_value_is_invalid_not_ignored() {
 
 #[test]
 fn vless_encryption_is_preserved_only_by_cores_with_native_support() {
-    let encryption = "mlkem768x25519plus.random.0rtt.example-public-key";
+    let encryption = "mlkem768x25519plus.native.0rtt.synthetic-public-key";
     let node = parse_proxy_url(&format!(
-        "vless://11111111-1111-4111-8111-111111111111@example.com:443?encryption={encryption}"
+        "vless://11111111-1111-4111-8111-111111111111@example.com:5856?encryption={encryption}&flow=xtls-rprx-vision&security=reality&sni=play.google.com&fp=chrome&pbk=synthetic-pbk&sid=f4d2522dc36529d1&type=tcp&headerType=none"
     ))
     .unwrap();
 
@@ -482,6 +482,29 @@ fn vless_encryption_is_preserved_only_by_cores_with_native_support() {
             CoreId::SingBox => unreachable!(),
         };
         assert_eq!(mapped, encryption, "{core}");
+        match core {
+            CoreId::Xray => {
+                let outbound = &document["outbounds"][0];
+                let user = &outbound["settings"]["vnext"][0]["users"][0];
+                let reality = &outbound["streamSettings"]["realitySettings"];
+                assert_eq!(user["flow"], "xtls-rprx-vision");
+                // Current Xray config uses password for the Reality public key.
+                assert_eq!(reality["password"], "synthetic-pbk");
+                assert_eq!(reality["serverName"], "play.google.com");
+                assert_eq!(reality["fingerprint"], "chrome");
+                assert_eq!(reality["shortId"], "f4d2522dc36529d1");
+            }
+            CoreId::Mihomo => {
+                let proxy = &document["proxies"][0];
+                let reality = &proxy["reality-opts"];
+                assert_eq!(proxy["flow"], "xtls-rprx-vision");
+                assert_eq!(reality["public-key"], "synthetic-pbk");
+                assert_eq!(proxy["servername"], "play.google.com");
+                assert_eq!(proxy["client-fingerprint"], "chrome");
+                assert_eq!(reality["short-id"], "f4d2522dc36529d1");
+            }
+            CoreId::SingBox => unreachable!(),
+        }
     }
 }
 

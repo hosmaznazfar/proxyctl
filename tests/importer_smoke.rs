@@ -1,3 +1,5 @@
+#![cfg(feature = "import-share-link")]
+
 //! Sanitized end-to-end import smoke tests for every currently supported share-link scheme.
 
 use base64::{Engine as _, engine::general_purpose};

@@ -471,6 +471,28 @@ fn vless_reality_maps_to_each_core_native_schema() {
 }
 
 #[test]
+fn v2rayn_xray_only_fingerprints_are_preserved_and_core_gated() {
+    for fingerprint in ["randomized-noalpn", "unsafe"] {
+        let node = parse_proxy_url(&format!(
+            "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&sni=example.com&fp={fingerprint}"
+        ))
+        .unwrap();
+        assert_eq!(
+            adapter(CoreId::Xray).compatibility(&node).status,
+            CompatibilityStatus::Supported,
+            "Xray with {fingerprint}"
+        );
+        for core in [CoreId::SingBox, CoreId::Mihomo] {
+            assert_eq!(
+                adapter(core).compatibility(&node).status,
+                CompatibilityStatus::Unsupported,
+                "{core} must not silently drop {fingerprint}"
+            );
+        }
+    }
+}
+
+#[test]
 fn v2rayn_client_fingerprint_choices_are_accepted_and_empty_uses_core_default() {
     for fingerprint in [
         "chrome",

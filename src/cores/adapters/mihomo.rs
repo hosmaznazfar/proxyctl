@@ -31,11 +31,11 @@ const CAPABILITIES: CoreCapabilities = CoreCapabilities {
     hysteria: true,
     tuic: true,
     anytls: true,
-    naive: true,
+    naive: false,
     wireguard: true,
     wireguard_workers: false,
     wireguard_udp: true,
-    juicity: true,
+    juicity: false,
     snell: true,
     snell_extended_obfs: true,
     mihomo_tls_extensions: true,
@@ -51,11 +51,16 @@ const CAPABILITIES: CoreCapabilities = CoreCapabilities {
     reality_optional_fields: false,
     vless_encryption: true,
     tcp: true,
+    tcp_http_header: false,
+    mux: false,
     websocket: true,
     grpc: true,
     http2: true,
     http_upgrade: true,
     xhttp: true,
+    xray_finalmask: false,
+    xray_extended_fingerprints: false,
+    grpc_advanced_settings: false,
     grpc_service_name_required: true,
     grpc_authority: false,
     grpc_multi_mode: false,
@@ -428,6 +433,15 @@ impl CoreAdapter for MihomoAdapter {
                 }
                 v
             }
+            Protocol::ShadowTls
+            | Protocol::OpenConnect
+            | Protocol::Dnstt
+            | Protocol::VayDns
+            | Protocol::MasterDns
+            | Protocol::PingTunnel
+            | Protocol::Chain => {
+                unreachable!("generic URL-only protocol rejected by compatibility")
+            }
         };
         if node.protocol == Protocol::ShadowsocksR {
             for key in ["protocol", "obfs", "protocol-param", "obfs-param"] {
@@ -651,6 +665,7 @@ impl CoreAdapter for MihomoAdapter {
                     ("noGRPCHeader", "no-grpc-header"),
                     ("scMaxEachPostBytes", "sc-max-each-post-bytes"),
                     ("scMinPostsIntervalMs", "sc-min-posts-interval-ms"),
+                    ("scStreamUpServerSecs", "sc-stream-up-server-secs"),
                 ];
                 for (source, target) in KEYS {
                     if let Some(value) = extra.get(*source) {

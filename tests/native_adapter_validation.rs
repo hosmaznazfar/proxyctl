@@ -215,13 +215,14 @@ fn fixtures() -> Vec<Fixture> {
     };
 
     let xhttp_extra = serde_json::json!({
-        "headers": {"User-Agent": "proxyctl-native-test"},
-        "xPaddingBytes": "100-500",
-        "xPaddingObfsMode": true,
-        "noGRPCHeader": false,
+        "scStreamUpServerSecs": "20-80",
+        "xPaddingBytes": "100-1000",
         "xmux": {
+            "cMaxReuseTimes": "0",
+            "hMaxRequestTimes": "600-900",
+            "hMaxReusableSecs": "1800-3000",
             "maxConcurrency": "16-32",
-            "hMaxReusableSecs": "1800-3000"
+            "maxConnections": "0"
         }
     });
     let encoded_extra = url::form_urlencoded::byte_serialize(xhttp_extra.to_string().as_bytes())
@@ -313,6 +314,13 @@ fn fixtures() -> Vec<Fixture> {
             supported_by: xray_and_mihomo,
         },
         Fixture {
+            name: "VLESS REALITY XHTTP auto mode with stream extras",
+            url: format!(
+                "vless://11111111-1111-4111-8111-111111111111@proxy.local:443?encryption=none&security=reality&sni=ment.fixture.invalid&fp=firefox&pbk=jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0&sid=80c8ca3c&type=xhttp&host=ment.fixture.invalid&path=%2Fassets%2Fv49%2Fmedia&mode=auto&extra={encoded_extra}"
+            ),
+            supported_by: xray_and_mihomo,
+        },
+        Fixture {
             name: "VMess XHTTP",
             url: vmess(r#"{"add":"vmess.example","port":"443","id":"11111111-1111-4111-8111-111111111111","net":"xhttp","type":"stream-one","host":"cdn.example.com","path":"/xhttp","tls":"tls"}"#),
             supported_by: xray_only,
@@ -355,6 +363,7 @@ fn fixtures() -> Vec<Fixture> {
     ]
 }
 
+#[cfg(feature = "import-sing-box")]
 #[test]
 #[ignore = "requires installed sing-box and Mihomo binaries"]
 fn validates_native_snell_outbounds() {
@@ -377,6 +386,7 @@ fn validates_native_snell_outbounds() {
     }
 }
 
+#[cfg(feature = "import-mihomo")]
 #[test]
 #[ignore = "requires installed Mihomo 1.19.34 or newer binary"]
 fn validates_native_mihomo_extended_protocol_outbounds() {
@@ -537,6 +547,7 @@ fn validates_native_mihomo_extended_protocol_outbounds() {
     }
 }
 
+#[cfg(all(feature = "import-mihomo", feature = "import-ovpn"))]
 #[test]
 #[ignore = "requires installed Mihomo binary"]
 fn validates_native_mihomo_openvpn_outbounds() {
@@ -569,6 +580,7 @@ fn validates_native_mihomo_openvpn_outbounds() {
     }
 }
 
+#[cfg(feature = "import-mihomo")]
 #[test]
 #[ignore = "requires installed Mihomo binary"]
 fn validates_native_mihomo_ssh_outbounds() {

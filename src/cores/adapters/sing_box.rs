@@ -51,11 +51,16 @@ const CAPABILITIES: CoreCapabilities = CoreCapabilities {
     reality_optional_fields: false,
     vless_encryption: false,
     tcp: true,
+    tcp_http_header: false,
+    mux: false,
     websocket: true,
     grpc: true,
     http2: true,
     http_upgrade: true,
     xhttp: false,
+    xray_finalmask: false,
+    xray_extended_fingerprints: false,
+    grpc_advanced_settings: false,
     grpc_service_name_required: false,
     grpc_authority: false,
     grpc_multi_mode: false,
@@ -204,6 +209,15 @@ impl CoreAdapter for SingBoxAdapter {
                     v["password"] = json!(p.expose());
                 }
                 v
+            }
+            Protocol::ShadowTls
+            | Protocol::OpenConnect
+            | Protocol::Dnstt
+            | Protocol::VayDns
+            | Protocol::MasterDns
+            | Protocol::PingTunnel
+            | Protocol::Chain => {
+                unreachable!("generic URL-only protocol rejected by compatibility")
             }
         };
         if node.protocol == Protocol::Hysteria {
