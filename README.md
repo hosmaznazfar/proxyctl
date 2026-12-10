@@ -32,7 +32,7 @@ The documented share-link schemes are **VLESS, VMess, Trojan, Shadowsocks SIP002
 
 A configuration may contain more than proxy endpoints. Routing rules, DNS policy, inbounds, listeners, groups, and other profile-level settings are not automatically converted into standalone nodes. A parsed node may also be incompatible with a particular proxy core; parsing and per-core compatibility are separate checks.
 
-The separate [proxy-importers Rust library](https://github.com/hosmaznazfar/proxy-importers) has an OpenVPN `.ovpn` importer behind its `ovpn` feature, in addition to its share-link, JSON, and YAML importers. This does **not** by itself mean OpenVPN import is integrated into the current Proxyctl CLI.
+The separate [proxy-importers Rust library](https://github.com/hosmaznazfar/proxy-importers) includes an OpenVPN profile importer for `.ovpn` files, enabled by its `ovpn` feature. This library support is separate from the current Proxyctl CLI import contract; the CLI does not currently advertise `.ovpn` file import.
 
 Application-specific formats such as NPVS/NPVT, HTTP Injector (`.ehi`), HTTP Custom (`.hc`), TLS Tunnel (`.tls`), Dark Tunnel (`.dark`), and ZIVPN (`.ziv`) are not claimed as supported by the current public Proxyctl CLI importer. Check the [detailed format matrix](docs/IMPORT_FORMATS.md) for the boundary between CLI and library support.
 
