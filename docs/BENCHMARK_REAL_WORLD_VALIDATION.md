@@ -4,6 +4,12 @@
 > Scope: real URLs and explicitly selected stored proxy nodes
 > Safety: this document does not authorize automatic tests, core activation, TUN, or system network changes by Proxyctl
 
+## Import readiness context
+
+The importer-library integration is complete: Proxyctl delegates import parsing to the shared `proxy-importers` registry, and parser implementations are maintained in that separate repository. The user's real-world test set has achieved approximately 95% successful file imports across the tested importer files, including comparisons with v2rayN and Throne. Treat this as an observed sample result, not a universal compatibility claim.
+
+Remaining importer compatibility work includes NPVS/NPVT generation and unlock edge cases, broader real-world `.ovpn` verification, and individual files that failed in the test set. These are importer-hardening tasks; they do not imply that the library integration itself is incomplete. Keep exact failing fixtures and redacted failure reasons as regression cases. A successful parse/import is still distinct from successful operation on a particular core.
+
 ## 1. Offline verification gate
 
 Before comparing real network performance, run:
