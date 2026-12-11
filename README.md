@@ -1,68 +1,48 @@
 # proxyctl
 
-**A lightweight command-line tool for managing proxy nodes and measuring how they perform.**
+**A lightweight CLI for managing proxy nodes and measuring real-world performance.**
 
-proxyctl keeps your nodes in one place, tests them with sing-box, Xray, and Mihomo, and helps you compare latency, download, and upload results before choosing a node.
+proxyctl keeps proxy configurations in one place, tests nodes with sing-box, Xray, and Mihomo, and compares latency, download, and upload results. It also provides a local SOCKS5/HTTP proxy for applications you choose to configure.
 
 **Read this page in:** English · [فارسی](README.fa.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
----
+## Highlights
 
-## What you can do
+- **Import and organize nodes** from share links, subscriptions, and supported configuration files.
+- **Use multiple proxy cores**: sing-box, Xray, and Mihomo.
+- **Measure more than ping** with real-latency, download, and upload tests.
+- **Compare results** across cores and review per-node history.
+- **Run a local proxy** without changing system-wide proxy, DNS, routes, or firewall settings in ordinary mode.
 
-- **Manage nodes:** add share links, import supported files, search, inspect, and remove entries.
-- **Use different proxy cores:** test with managed installations of sing-box, Xray, and Mihomo.
-- **Measure real performance:** run latency, download, and upload tests.
-- **Compare results:** review recent measurements, history, and per-core results.
-- **Use a local proxy:** activate a node for applications you configure to use the local listener.
+## Quick start
 
-## Import formats and file types
+### Requirements
 
-The current Proxyctl CLI import documentation covers these inputs:
+- Rust toolchain compatible with the repository's `rust-toolchain.toml` (the package currently requires Rust 1.100 or newer).
+- Both repositories checked out next to each other. Proxyctl currently uses the sibling path dependency `../proxy-importers`.
 
-| File or input | Supported content |
-|---|---|
-| Plain text (`.txt` or another text filename) | Supported proxy URI records; partial success is reported per entry |
-| Base64 text subscription | Decodes recognized URL lists and supported encoded profile payloads |
-| sing-box JSON (`.json`) | Recognized proxy entries in `outbounds[]` |
-| Xray JSON (`.json`) | Recognized proxy entries in `outbounds[]` |
-| SIP008 JSON | Recognized Shadowsocks entries |
-| Mihomo / Clash YAML (`.yaml`, `.yml`) | Recognized proxy entries in `proxies[]` |
-| OpenVPN (`.ovpn`) | Imported through the shared OpenVPN feature, with conversion limits and warnings |
-| WireGuard / AmneziaWG (`.conf`) | Supported standard configuration forms |
-| Selected mobile formats | Supported cleartext/unlocked variants; see the detailed format matrix for exact limits |
+### 1. Clone and build
 
-The shared importer recognizes a wider set of common client URI schemes and aliases, including VLESS, VMess, Trojan, Shadowsocks, Hysteria/Hysteria2, TUIC, AnyTLS, SOCKS, HTTP/HTTPS, WireGuard, Naive, SSH, Mieru, Snell and ShadowTLS. Recognition and preservation do not guarantee that every target core can run every protocol; generic imports carry compatibility warnings.
-
-A configuration may contain more than proxy endpoints. Routing rules, DNS policy, inbounds, listeners, groups, and other profile-level settings are not automatically converted into standalone nodes. A parsed node may also be incompatible with a particular proxy core; parsing and per-core compatibility are separate checks.
-
-Proxyctl's import service delegates to the shared [proxy-importers Rust library](https://github.com/hosmaznazfar/proxy-importers); importer integration is complete and parser implementations live in that separate workspace. Selected mobile formats—including common `.nvpm`, `.nvpt`, and `.hc` cases—are covered, but encrypted/protected generations and some app-specific settings remain partial or unsupported. Approximately 95% of the importer files in the user's real-world test set imported successfully. This observed sample result is not a universal compatibility guarantee. NPVS/NPVT variants, broader real-world `.ovpn` verification, and individual failing files remain compatibility-hardening work.
-
-Check the [detailed format matrix](docs/IMPORT_FORMATS.md) and the library's [generation-level status](https://github.com/hosmaznazfar/proxy-importers/blob/main/docs/FORMAT_STATUS.md) for exact boundaries.
-
-## Get started
-
-### 1. Build proxyctl
-
-Install a Rust toolchain compatible with the project's `rust-toolchain.toml`, then run:
+Run these commands from the same parent directory:
 
 ```sh
 git clone https://github.com/hosmaznazfar/proxyctl.git
+git clone https://github.com/hosmaznazfar/proxy-importers.git
 cd proxyctl
 cargo build --release
 ```
 
-The executable is created at `target/release/proxyctl`. Run it from that directory, or copy it to a directory in your `PATH`.
+The executable is created at `target/release/proxyctl`. Copy it to a directory in your `PATH`, or run it from the build directory.
 
-### 2. Install a proxy core
+### 2. Install managed proxy cores
 
-Install all supported managed cores:
+Install all supported cores:
 
 ```sh
 proxyctl setup
 ```
 
-Or choose one:
+Or install only one:
 
 ```sh
 proxyctl setup --core sing-box
@@ -70,7 +50,7 @@ proxyctl setup --core xray
 proxyctl setup --core mihomo
 ```
 
-proxyctl downloads official release files, verifies their published SHA-256 digest, and stores managed cores in its own data directory. It does not replace system-installed cores.
+proxyctl downloads official release artifacts, verifies their published SHA-256 digests, and stores managed binaries in its own data directory. It does not replace system-installed cores.
 
 ### 3. Add and inspect nodes
 
@@ -80,7 +60,7 @@ Add a share link:
 proxyctl add "vless://..."
 ```
 
-Or import a supported file:
+Or import a file:
 
 ```sh
 proxyctl import ~/Documents/servers.txt
@@ -88,7 +68,7 @@ proxyctl import ~/Documents/profile.json
 proxyctl import ~/Documents/config.yaml
 ```
 
-Then browse and inspect your collection:
+Browse and inspect your nodes:
 
 ```sh
 proxyctl list
@@ -106,9 +86,9 @@ proxyctl report --history
 proxyctl report --compare
 ```
 
-Use `proxyctl test --help` to see the available test profiles and options.
+Use `proxyctl test --help` to see profiles, endpoints, and measurement options. Download and upload measurements use real network requests; choose endpoints whose terms and telemetry you accept.
 
-### 5. Connect an application
+### 5. Use a node
 
 ```sh
 proxyctl use 1 --core sing-box
@@ -116,20 +96,38 @@ proxyctl status
 proxyctl stop
 ```
 
-The ordinary mode provides local SOCKS5 and HTTP proxy listeners on `127.0.0.1:10909` by default. Configure only the applications you want to use that proxy.
+Ordinary mode listens on loopback at `127.0.0.1:10909` by default, providing SOCKS5 and HTTP proxy access. Configure only the applications you want to send through it.
 
-## What changes on your system?
+## Import compatibility
 
-The ordinary mode is designed to stay local:
+The shared [proxy-importers library](https://github.com/hosmaznazfar/proxy-importers) owns format detection, parsing, normalization, and import diagnostics. Proxyctl delegates to that library; the two projects are maintained separately.
+
+| Input | Coverage |
+|---|---|
+| Proxy share links | Common schemes including VLESS, VMess, Trojan, Shadowsocks, Hysteria/Hysteria2, TUIC, AnyTLS, SOCKS, HTTP(S), WireGuard, Naive, SSH, Mieru, Snell, and ShadowTLS |
+| Text and Base64 subscriptions | Supported URI lists and recognized encoded payloads |
+| sing-box / Xray JSON | Recognized proxy outbounds |
+| SIP008 JSON | Shadowsocks entries |
+| Mihomo / Clash YAML | Recognized `proxies[]` entries |
+| OpenVPN, WireGuard, AmneziaWG | Supported configuration forms, with format-specific limitations |
+| Mobile app exports | Selected cleartext or unlocked variants, including common `.nvpm`, `.nvpt`, and `.hc` cases |
+
+Compatibility is format- and generation-specific. Some protected or device-bound mobile exports, NPVS/NPVT variants, and individual real-world files remain incomplete; broader real-world `.ovpn` validation is also ongoing. In the current manually tested sample, approximately 95% of importer files were imported successfully. This is an observed sample result, not a guarantee for every file or application version.
+
+Importing a node does not guarantee that every proxy core can run it. Profile-level settings such as routing, DNS policy, inbounds, listeners, groups, and providers are not automatically converted into standalone nodes. See the [full format matrix](docs/IMPORT_FORMATS.md) and [importer integration notes](docs/IMPORTER_LIBRARY.md).
+
+## Network and system behavior
+
+Ordinary mode is designed to stay local:
 
 - It does not require administrator privileges.
 - It does not enable the operating system's system proxy.
-- It does not change DNS settings, network routes, or firewall rules.
+- It does not change system DNS settings, network routes, or firewall rules.
 - It manages only proxyctl's own core processes and managed binaries.
 
-**TUN is experimental.** It is a separate, explicit mode that requires elevated permissions. It is not presented as production-ready; review its limitations before enabling it.
+**TUN is experimental and separate from ordinary mode.** It requires explicit activation and elevated permissions. It is not presented as production-ready; review the TUN documentation and limitations before using it.
 
-## Help
+## Help and project status
 
 ```sh
 proxyctl --help
@@ -139,12 +137,10 @@ proxyctl test --help
 proxyctl use --help
 ```
 
-For bugs or feature requests, use the repository's [Issues](https://github.com/hosmaznazfar/proxyctl/issues).
+The node-management, core-installation, testing, reporting, history, and ordinary local-proxy workflows are implemented. TUN remains experimental and requires further real-host validation.
 
-## Project status
-
-The core workflow—node management, managed core installation, testing, reports, history, and ordinary local proxy activation—is implemented. TUN remains experimental and requires further real-host validation.
+Report bugs and request features in [GitHub Issues](https://github.com/hosmaznazfar/proxyctl/issues).
 
 ## License
 
-This repository currently has no published license file or package license declaration. Until a license is added, do not assume that reuse or redistribution is permitted.
+The package metadata declares MIT, but this repository currently has no `LICENSE` file. Until the license text is added to the repository, consult the maintainers before relying on redistribution permissions.
