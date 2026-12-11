@@ -32,7 +32,7 @@ cd proxyctl
 cargo build --release
 ```
 
-The executable is created at `target/release/proxyctl`. Copy it to a directory in your `PATH`, or run it from the build directory.
+The executable is created at `target/release/proxyctl`. Copy it to a directory in your `PATH` to use the `proxyctl` command shown below. If you do not install it, invoke it as `./target/release/proxyctl` from the repository root.
 
 ### 2. Install managed proxy cores
 
