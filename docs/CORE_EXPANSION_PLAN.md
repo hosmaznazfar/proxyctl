@@ -60,6 +60,7 @@ Inspect each affected source path immediately before changing it. Make only the 
 - [ ] Handle platform/architecture availability honestly; do not present unsupported assets as installable.
 - [ ] Test installation, upgrade, executable validation, and version detection for each added core.
 - [x] Require an exact parsed semantic-version match when validating a staged core executable; add regression coverage for prefix collisions and preservation of the previously installed binary.
+- [x] Derive all CLI core-name validators and unknown-core error hints from the authoritative `CoreId` catalog instead of maintaining repeated name lists.
 
 **Acceptance:** each added core can be discovered/installed/updated and reports its actual version; invalid or untrusted artifacts are rejected.
 
@@ -151,8 +152,9 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 | 2026-12-16 | Audit | Read-only review of the existing core architecture; no source changes | — | Static GitHub source review only; no tests run |
 | 2026-12-16 | Phase 0 | Added the roadmap and linked it from the main implementation plan | `193dd568`, `e1f3644b` | Documentation re-read from GitHub; links and phase sections verified |
 | 2026-12-16 | Phase 1 | Moved native activation argument selection into each core adapter; confirmed validation was already adapter-owned; added launch-argument regression test | `23b65f4e` | Maintainer reports formatting and tests passed; not independently run in this session |
-| 2026-12-16 | Phase 2 | Tightened staged executable validation to require an exact semantic-version token and preserve the prior binary on mismatch | `9c4fba34` | Code diff reviewed; focused and full local verification pending |
+| 2026-12-16 | Phase 2 | Tightened staged executable validation to require an exact semantic-version token and preserve the prior binary on mismatch | `9c4fba34` | Maintainer reports focused and full local checks passed |
+| 2026-12-16 | Phase 2 | Centralized all eight CLI core-name validators and generated unknown-core hints from `CoreId::ALL` | `376a4aae`, `212dd99c` | Code diffs reviewed; local formatting, tests, Clippy, release build, and diff checks pending |
 
 ## Current next action
 
-Pull `9c4fba34`, run the focused staged-version tests and the Phase 2 verification commands, then report the output. Do not add another core or proceed to Phase 3 until this change is accepted.
+Pull the CLI catalog-validation refactor commits, run focused CLI parsing/catalog tests, then run the Phase 2 full verification commands. Do not add another core or proceed to Phase 3 until this change is accepted.
