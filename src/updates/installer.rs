@@ -187,7 +187,7 @@ mod tests {
         let directory = tempfile::tempdir().expect("temporary directory");
         let destination = directory.path().join("managed-core");
         let called = Cell::new(false);
-        let invalid = b"#!/bin/sh\\nprintf 'wrong version\\n'\\n";
+        let invalid = b"#!/bin/sh\nprintf 'wrong version\\n'\n";
 
         assert!(
             replace_executable_with_hook(
@@ -204,7 +204,7 @@ mod tests {
         );
         assert!(!called.get(), "invalid staged binaries must not stop active cores");
 
-        let valid = b"#!/bin/sh\\nprintf 'core version 1.2.3\\n'\\n";
+        let valid = b"#!/bin/sh\nprintf 'core version 1.2.3\\n'\n";
         replace_executable_with_hook(
             &destination,
             valid,
