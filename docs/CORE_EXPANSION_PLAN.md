@@ -173,7 +173,7 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 
 | 2026-12-16 | Phase 3 | Corrected `proxyctl check` so invalid node data is labelled `invalid` rather than being conflated with unsupported core features; added coverage for all three status labels | `b2ca8efe` | Maintainer local focused and full checks pending |
 | 2026-12-16 | Phase 3 | Removed raw NaiveProxy transport values from compatibility diagnostics and added a regression test asserting transport values and credentials are not echoed | `8018840f`, `6ca60bfe` | Focused local test pending; broader diagnostic-safety audit remains open |
-| 2026-12-16 | Phase 3 | Redacted user-controlled option names from unknown/repeated-option diagnostics and added regression coverage proving option names and values are not echoed | `2a4f2fcc`, `595dfcf2`, `64878d0b` | Focused local test pending |
+| 2026-12-16 | Phase 3 | Redacted user-controlled option names from unknown/repeated-option diagnostics and added regression coverage proving option names and values are not echoed | `2a4f2fcc`, `595dfcf2`, `64878d0b`, `b63886da` | Focused regression test passed; unused binding removed |
 
 ## Current next action
 
