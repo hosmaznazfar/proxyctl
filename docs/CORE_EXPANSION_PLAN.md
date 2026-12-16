@@ -79,7 +79,7 @@ Implementation sequence:
 
 - [x] Preserve the three compatibility outcomes in CLI output (`supported`, `unsupported`, `invalid`) and add a focused status-label regression test; local verification pending.
 - [x] Complete the shared compatibility-diagnostic safety audit: raw NaiveProxy transport values and user-controlled unknown/repeated option names are no longer echoed; regression tests cover redaction of names and values.
-- [ ] Improve per-node/per-core reporting only where the current output leaves an actionable gap; include installed/native-validation state without conflating it with semantic compatibility.
+- [x] Review per-node/per-core reporting: `proxyctl check` already separates semantic compatibility, managed installation presence, and native validation outcomes; no additional output change was justified.
 - [x] Add a sanitized compatibility-status matrix covering supported, unsupported, and invalid outcomes across all three current adapters.
 - [ ] Keep recommendations advisory; never switch a selected or preferred core implicitly.
 - [ ] For each future core, add its capability profile and fixtures alongside its adapter; evaluate upstream-version differences only when evidenced.
@@ -174,7 +174,8 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 | 2026-12-16 | Phase 3 | Corrected `proxyctl check` so invalid node data is labelled `invalid` rather than being conflated with unsupported core features; added coverage for all three status labels | `b2ca8efe` | Maintainer local focused and full checks pending |
 | 2026-12-16 | Phase 3 | Removed raw NaiveProxy transport values from compatibility diagnostics and added a regression test asserting transport values and credentials are not echoed | `8018840f`, `6ca60bfe` | Focused local test pending; broader diagnostic-safety audit remains open |
 | 2026-12-16 | Phase 3 | Redacted user-controlled option names from unknown/repeated-option diagnostics and added regression coverage proving option names and values are not echoed | `2a4f2fcc`, `595dfcf2`, `64878d0b`, `b63886da` | Focused regression test passed; unused binding removed |
+| 2026-12-16 | Phase 3 | Added a sanitized three-adapter compatibility matrix; reviewed remaining compatibility diagnostics and `proxyctl check` output paths, finding no further actionable reporting or raw-option leakage issue | `1238efdd`, `e40e5dea` | Maintainer reports focused matrix test passed; static source review only for the reporting/diagnostic follow-up |
 
 ## Current next action
 
-The Phase 2 lifecycle baseline for the currently supported three cores has passed source review and local verification. New-core catalog entries remain intentionally pending candidate selection and a candidate-specific asset/install audit. Continue the Phase 3 diagnostic-safety audit, then review actionable per-node/per-core reporting and add sanitized capability fixtures. Use focused tests for each small change; reserve the full suite for phase acceptance. Do not add a runtime core or begin UI work during this phase.
+The Phase 2 lifecycle baseline for the currently supported three cores has passed source review and local verification. New-core catalog entries remain intentionally pending candidate selection and a candidate-specific asset/install audit. The compatibility diagnostic and per-node reporting reviews are complete for the current three adapters; the sanitized status matrix passes. Next, finish the Phase 3 capability-fixture audit and confirm that future compatibility recommendations remain advisory. Use focused tests for each small change; reserve the full suite for phase acceptance. Do not add a runtime core or begin UI work during this phase.
