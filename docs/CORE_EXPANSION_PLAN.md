@@ -155,13 +155,9 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 | 2026-12-16 | Phase 1 | Moved native activation argument selection into each core adapter; confirmed validation was already adapter-owned; added launch-argument regression test | `23b65f4e` | Maintainer reports formatting and tests passed; not independently run in this session |
 | 2026-12-16 | Phase 2 | Tightened staged executable validation to require an exact semantic-version token and preserve the prior binary on mismatch | `9c4fba34` | Maintainer reports focused and full local checks passed |
 | 2026-12-16 | Phase 2 | Centralized all eight CLI core-name validators, generated unknown-core hints from `CoreId::ALL`, and added CLI acceptance/rejection regression tests | `376a4aae`, `212dd99c`, `1793462d`, `67f958a9` | Maintainer reports focused and full repository checks passed |
+| 2026-12-16 | Phase 2 | Deferred active-core stop until the verified replacement boundary; added regression coverage proving invalid staged binaries do not invoke the stop hook | `b6aa1441`, `6596e8df`, `ad5631ee`, `2ab626f5`, `c5319c3b`, `cd2a330d` | Maintainer reports focused and full repository checks passed |
+| 2026-12-16 | Phase 2 | Closed the activation/replacement race by holding the activation lock through the atomic rename; required the lifecycle hook to commit replacement; removed two redundant closures flagged by strict Clippy | `c60ed8a0`, `9e37f7f7`, `ea7e257b`, `86e8a2ea`, `d06e7c59`, `ce6802a2`, `a1714442`, `17be66e4`, `0c32fcf5` | Maintainer reports formatting, all-target/all-feature tests (776 main tests plus remaining test targets), strict Clippy, release binary build, and `git diff --check` passed |
 
 ## Current next action
 
 Continue the Phase 2 audit by reviewing managed-core lifecycle edge cases and the release/asset contract before deciding whether any further changes are needed. Do not add another core or proceed to Phase 3 until Phase 2 acceptance is complete.
-
-| 2026-12-16 | Phase 2 | Deferred active-core stop until the verified replacement boundary; added a hook regression test proving invalid staged binaries do not invoke the stop hook | `b6aa1441`, `6596e8df`, `ad5631ee`, `2ab626f5`, `c5319c3b`, `cd2a330d` | Source diff reviewed; focused and full local checks pending |
-
-| 2026-12-16 | Phase 2 | Deferred active-core stop until the verified replacement boundary; added a regression test proving invalid staged binaries do not invoke the stop hook | `b6aa1441`, `6596e8df`, `ad5631ee`, `2ab626f5`, `c5319c3b`, `cd2a330d` | Maintainer reports focused and full repository checks passed |
-
-| 2026-12-16 | Phase 2 | Closed the activation/replacement race by holding the activation lock through the atomic rename; made the installer hook require the replacement callback to commit and added regression coverage for skipped commits | `c60ed8a0`, `9e37f7f7`, `ea7e257b`, `86e8a2ea`, `d06e7c59`, `ce6802a2`, `a1714442` | Source review complete; focused and full local checks pending |
