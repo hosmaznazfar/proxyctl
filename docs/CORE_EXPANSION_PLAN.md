@@ -80,7 +80,7 @@ Implementation sequence:
 - [x] Preserve the three compatibility outcomes in CLI output (`supported`, `unsupported`, `invalid`) and add a focused status-label regression test; local verification pending.
 - [x] Complete the shared compatibility-diagnostic safety audit: raw NaiveProxy transport values and user-controlled unknown/repeated option names are no longer echoed; regression tests cover redaction of names and values.
 - [ ] Improve per-node/per-core reporting only where the current output leaves an actionable gap; include installed/native-validation state without conflating it with semantic compatibility.
-- [ ] Add sanitized fixtures for supported, unsupported, and invalid combinations across all current adapters.
+- [x] Add a sanitized compatibility-status matrix covering supported, unsupported, and invalid outcomes across all three current adapters.
 - [ ] Keep recommendations advisory; never switch a selected or preferred core implicitly.
 - [ ] For each future core, add its capability profile and fixtures alongside its adapter; evaluate upstream-version differences only when evidenced.
 
