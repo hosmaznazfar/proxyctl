@@ -181,6 +181,46 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn replacement_hook_runs_only_after_staged_version_validation() {
+        use std::cell::Cell;
+
+        let directory = tempfile::tempdir().expect("temporary directory");
+        let destination = directory.path().join("managed-core");
+        let called = Cell::new(false);
+        let invalid = b"#!/bin/sh\\nprintf 'wrong version\\n'\\n";
+
+        assert!(
+            replace_executable_with_hook(
+                &destination,
+                invalid,
+                "1.2.3",
+                "--version",
+                || {
+                    called.set(true);
+                    Ok(())
+                },
+            )
+            .is_err()
+        );
+        assert!(!called.get(), "invalid staged binaries must not stop active cores");
+
+        let valid = b"#!/bin/sh\\nprintf 'core version 1.2.3\\n'\\n";
+        replace_executable_with_hook(
+            &destination,
+            valid,
+            "1.2.3",
+            "--version",
+            || {
+                called.set(true);
+                Ok(())
+            },
+        )
+        .expect("valid staged executable should be installed");
+        assert!(called.get(), "the hook should run before replacement");
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn closes_staged_file_before_executing_version_check() {
         let directory = tempfile::tempdir().expect("temporary directory");
         let destination = directory.path().join("managed-core");
