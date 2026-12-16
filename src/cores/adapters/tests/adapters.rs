@@ -2,10 +2,9 @@ use super::*;
 
 #[test]
 fn naiveproxy_compatibility_reason_does_not_echo_transport_values() {
-    let node = parse_proxy_url(
-        "naive://user:password@example.com:443?transport=secret-transport-value",
-    )
-    .unwrap();
+    let node =
+        parse_proxy_url("naive://user:password@example.com:443?transport=secret-transport-value")
+            .unwrap();
 
     let compatibility = adapter(CoreId::SingBox).compatibility(&node);
     assert_eq!(compatibility.status, CompatibilityStatus::Unsupported);
