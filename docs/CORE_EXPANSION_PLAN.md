@@ -39,7 +39,7 @@ This plan records the agreed implementation sequence after the read-only core ar
 ### Phase 0 — Record the roadmap
 
 - [x] Record architecture decisions, implementation phases, constraints, and acceptance criteria.
-- [ ] Link this plan from the main implementation status document.
+- [x] Link this plan from the main implementation status document.
 
 ### Phase 1 — Core contract and extensibility audit fixes
 
@@ -148,7 +148,7 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 | Date | Phase | Change | Commit | Verification |
 |---|---|---|---|---|
 | 2026-12-16 | Audit | Read-only review of the existing core architecture; no source changes | — | Static GitHub source review only; no tests run |
-| 2026-12-16 | Phase 0 | Added this approved roadmap | Pending | Documentation review; implementation not started |
+| 2026-12-16 | Phase 0 | Added the roadmap and linked it from the main implementation plan | `193dd568`, `e1f3644b` | Documentation re-read from GitHub; links and phase sections verified |
 
 ## Current next action
 
