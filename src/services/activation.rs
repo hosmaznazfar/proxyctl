@@ -240,26 +240,39 @@ fn activate_with_policy(
     }
 }
 
-/// Stop the selected core before setup/update replaces its managed executable.
-pub fn stop_if_active_core(core: CoreId) -> anyhow::Result<()> {
+/// Stop the selected core and commit its replacement under one activation lock.
+///
+/// Keeping the lock through the rename prevents a concurrent activation from starting
+/// the old executable after it has been stopped but before the replacement is committed.
+pub fn stop_if_active_core_then_replace(
+    core: CoreId,
+    replace: impl FnOnce() -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
     #[cfg(not(target_os = "linux"))]
-    anyhow::bail!("activation currently requires Linux process-identity support");
+    {
+        let _ = replace;
+        anyhow::bail!("activation currently requires Linux process-identity support");
+    }
     #[cfg(target_os = "linux")]
     {
         let (runtime, state_path) = paths()?;
         let _lock = RuntimeLock::acquire(&runtime)?;
-        if !state_path.exists() {
-            return Ok(());
+        if state_path.exists() {
+            let state: ActiveProcess = serde_json::from_slice(&fs::read(&state_path)?)
+                .context("activation state is corrupt; refusing to update a managed core")?;
+            if state.core == core.as_str() {
+                let managed = fs::canonicalize(managed_cores_path()?)
+                    .context("Proxyctl managed-core directory is unavailable; refusing to stop")?;
+                stop_locked(&runtime, &state_path, &managed)?;
+            }
         }
-        let state: ActiveProcess = serde_json::from_slice(&fs::read(&state_path)?)
-            .context("activation state is corrupt; refusing to update a managed core")?;
-        if state.core == core.as_str() {
-            let managed = fs::canonicalize(managed_cores_path()?)
-                .context("Proxyctl managed-core directory is unavailable; refusing to stop")?;
-            stop_locked(&runtime, &state_path, &managed)?;
-        }
-        Ok(())
+        replace()
     }
+}
+
+/// Stop the selected core without replacing its executable.
+pub fn stop_if_active_core(core: CoreId) -> anyhow::Result<()> {
+    stop_if_active_core_then_replace(core, || Ok(()))
 }
 
 /// Display the currently tracked Proxyctl session without mutating runtime or host state.
