@@ -34,7 +34,7 @@ pub fn replace_executable_with_hook(
     bytes: &[u8],
     expected_version: &str,
     version_argument: &str,
-    before_replace: impl FnOnce() -> anyhow::Result<()>,
+    before_replace: impl FnOnce(&mut dyn FnMut() -> anyhow::Result<()>) -> anyhow::Result<()>,
 ) -> anyhow::Result<()> {
     let parent = destination
         .parent()
@@ -73,13 +73,15 @@ pub fn replace_executable_with_hook(
             reported_version_matches(&version_output, expected_version),
             "staged executable version does not match expected release {expected_version}"
         );
-        before_replace().context("pre-replacement lifecycle action failed")?;
-        fs::rename(&staged, &destination).with_context(|| {
-            format!(
-                "could not safely install {}; previous executable was preserved",
-                destination.display()
-            )
-        })?;
+        let mut replace = || {
+            fs::rename(&staged, &destination).with_context(|| {
+                format!(
+                    "could not safely install {}; previous executable was preserved",
+                    destination.display()
+                )
+            })
+        };
+        before_replace(&mut replace).context("pre-replacement lifecycle action failed")?;
         if let Ok(directory) = OpenOptions::new().read(true).open(&parent) {
             let _ = directory.sync_all();
         }
