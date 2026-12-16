@@ -149,7 +149,7 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 |---|---|---|---|---|
 | 2026-12-16 | Audit | Read-only review of the existing core architecture; no source changes | — | Static GitHub source review only; no tests run |
 | 2026-12-16 | Phase 0 | Added the roadmap and linked it from the main implementation plan | `193dd568`, `e1f3644b` | Documentation re-read from GitHub; links and phase sections verified |
-| 2026-12-16 | Phase 1 | Moved native activation argument selection into each core adapter; confirmed validation was already adapter-owned; added launch-argument regression test | Pending | Awaiting maintainer local formatting, tests, Clippy, release build, and diff checks |
+| 2026-12-16 | Phase 1 | Moved native activation argument selection into each core adapter; confirmed validation was already adapter-owned; added launch-argument regression test | `23b65f4e` | Awaiting maintainer local formatting, tests, Clippy, release build, and diff checks |
 
 ## Current next action
 
