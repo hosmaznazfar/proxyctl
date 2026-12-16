@@ -61,6 +61,7 @@ Inspect each affected source path immediately before changing it. Make only the 
 - [ ] Test installation, upgrade, executable validation, and version detection for each added core.
 - [x] Require an exact parsed semantic-version match when validating a staged core executable; add regression coverage for prefix collisions and preservation of the previously installed binary.
 - [x] Derive all CLI core-name validators and unknown-core error hints from the authoritative `CoreId` catalog instead of maintaining repeated name lists.
+- [ ] Defer stopping an active core until the replacement artifact has passed download, checksum, extraction, and staged-version validation; avoid stopping for no-op or check-only operations.
 
 **Acceptance:** each added core can be discovered/installed/updated and reports its actual version; invalid or untrusted artifacts are rejected.
 
@@ -153,8 +154,10 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 | 2026-12-16 | Phase 0 | Added the roadmap and linked it from the main implementation plan | `193dd568`, `e1f3644b` | Documentation re-read from GitHub; links and phase sections verified |
 | 2026-12-16 | Phase 1 | Moved native activation argument selection into each core adapter; confirmed validation was already adapter-owned; added launch-argument regression test | `23b65f4e` | Maintainer reports formatting and tests passed; not independently run in this session |
 | 2026-12-16 | Phase 2 | Tightened staged executable validation to require an exact semantic-version token and preserve the prior binary on mismatch | `9c4fba34` | Maintainer reports focused and full local checks passed |
-| 2026-12-16 | Phase 2 | Centralized all eight CLI core-name validators, generated unknown-core hints from `CoreId::ALL`, and added CLI acceptance/rejection regression tests | `376a4aae`, `212dd99c`, `1793462d`, `67f958a9` | Maintainer reports the focused CLI/catalog tests passed after the `clap::Parser` import fix; full-check status not separately confirmed |
+| 2026-12-16 | Phase 2 | Centralized all eight CLI core-name validators, generated unknown-core hints from `CoreId::ALL`, and added CLI acceptance/rejection regression tests | `376a4aae`, `212dd99c`, `1793462d`, `67f958a9` | Maintainer reports focused and full repository checks passed |
 
 ## Current next action
 
-Run the Phase 2 full verification commands after the successful focused CLI/catalog tests. The release/install audit found that current managed installation is Linux x86_64-only, release assets are selected explicitly per core, SHA-256 digests are mandatory, archive extraction is bounded and limited to the expected executable, and staged binaries are version-checked before replacement. Do not add another core or proceed to Phase 3 until the full checks are confirmed.
+Review and test the active-core replacement lifecycle change. The stop callback now runs only after the new executable has been downloaded, checksum-verified, extracted, and passed staged version validation; it is not invoked for already-current or check-only operations. Focused tests and full repository checks are pending. Do not add another core or proceed to Phase 3 until the maintainer confirms the checks pass.
+
+| 2026-12-16 | Phase 2 | Deferred active-core stop until the verified replacement boundary; added a hook regression test proving invalid staged binaries do not invoke the stop hook | `b6aa1441`, `6596e8df`, `ad5631ee`, `2ab626f5`, `c5319c3b`, `cd2a330d` | Source diff reviewed; focused and full local checks pending |
