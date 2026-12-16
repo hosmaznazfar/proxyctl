@@ -29,7 +29,7 @@ pub(crate) fn reject_unknown_options(node: &ProxyNode, supported: &[&str]) -> Re
             .map(|entry| entry.key.as_str())
             .collect::<Vec<_>>()
     };
-    if let Some(key) = keys.into_iter().find(|key| !supported.contains(key)) {
+    if keys.into_iter().any(|key| !supported.contains(&key)) {
         return Err("an option is not supported by this adapter yet".into());
     }
     Ok(())
