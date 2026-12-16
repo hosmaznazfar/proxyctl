@@ -153,7 +153,7 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 | 2026-12-16 | Phase 0 | Added the roadmap and linked it from the main implementation plan | `193dd568`, `e1f3644b` | Documentation re-read from GitHub; links and phase sections verified |
 | 2026-12-16 | Phase 1 | Moved native activation argument selection into each core adapter; confirmed validation was already adapter-owned; added launch-argument regression test | `23b65f4e` | Maintainer reports formatting and tests passed; not independently run in this session |
 | 2026-12-16 | Phase 2 | Tightened staged executable validation to require an exact semantic-version token and preserve the prior binary on mismatch | `9c4fba34` | Maintainer reports focused and full local checks passed |
-| 2026-12-16 | Phase 2 | Centralized all eight CLI core-name validators, generated unknown-core hints from `CoreId::ALL`, and added CLI acceptance/rejection regression tests | `376a4aae`, `212dd99c`, `1793462d` | Code diffs reviewed; local formatting, focused/full tests, Clippy, release build, and diff checks pending |
+| 2026-12-16 | Phase 2 | Centralized all eight CLI core-name validators, generated unknown-core hints from `CoreId::ALL`, and added CLI acceptance/rejection regression tests | `376a4aae`, `212dd99c`, `1793462d`, `67f958a9` | Initial focused tests exposed a missing `clap::Parser` import; fixed in `67f958a9`. Re-run focused tests and full checks pending |
 
 ## Current next action
 
