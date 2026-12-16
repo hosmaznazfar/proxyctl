@@ -8,6 +8,7 @@ pub mod display_config;
 pub mod activation;
 pub mod benchmark;
 pub mod cores;
+pub mod core_preference;
 pub mod import;
 pub mod import_warnings;
 pub mod listener_config;
