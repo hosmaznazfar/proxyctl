@@ -1,0 +1,155 @@
+# Multi-core expansion plan
+
+**Status:** Approved roadmap; implementation not started  
+**Last reviewed:** 2026-12-16  
+**Scope:** Proxyctl CLI/backend only. The separate `proxyctl-ui` application is deferred until the core expansion and its validation are complete.
+
+This plan records the agreed implementation sequence after the read-only core architecture audit. The existing static adapter architecture is retained; this is a targeted extension, not a rewrite or a dynamic plugin system.
+
+## Architecture decisions
+
+### Core-neutral import pipeline
+
+- Importers parse source formats into the shared, core-neutral normalized model and return structured diagnostics.
+- Importer format support is independent of the runtime core selected by the user.
+- A sing-box-format profile may be imported even when the user intends to run a compatible node with Concord; the importer must not be coupled to the selected runtime.
+- Core adapters own native config generation, validation, compatibility decisions, launch metadata, and core-specific lifecycle behavior.
+- Core management owns discovery, installation, version reporting, explicit selection, activation, stop, and recovery.
+- Do not add a separate importer implementation merely because a new runtime core is added. Add an importer format only when a new source format actually needs parsing.
+- Keep the existing local importer dependency unchanged until the maintainer confirms that the remaining crates have been published and explicitly approves migration to crates.io.
+
+### User choice and compatibility
+
+- Users can explicitly choose and switch among installed, supported cores.
+- Preserve explicit per-command core overrides.
+- A saved preferred core may be added as a default, but automatic compatibility recommendations must not silently switch the user's selected core.
+- Compatibility is evaluated per node and per core (and per core version where native schemas differ). Report supported, unsupported, and invalid outcomes clearly.
+- Never silently drop a meaningful option to make a node appear compatible.
+- Keep core-specific importer/source-format support separate from runtime-core support.
+
+### Safety invariants
+
+- Normal `proxyctl use` remains loopback-only on `127.0.0.1:10909`; it must not change system proxy settings, DNS, routes, firewall rules, or TUN state.
+- TUN remains a separate, explicit, privileged operation. A core may be supported for ordinary loopback activation without being eligible for Proxyctl's TUN supervisor.
+- Do not enable a core in the privileged TUN lifecycle until its device ownership, process identity, readiness, stop, cleanup, and crash-recovery contracts are independently verified.
+- Keep secrets out of logs, diagnostics, progress documents, and persisted runtime metadata.
+
+## Phases and acceptance criteria
+
+### Phase 0 — Record the roadmap
+
+- [x] Record architecture decisions, implementation phases, constraints, and acceptance criteria.
+- [ ] Link this plan from the main implementation status document.
+
+### Phase 1 — Core contract and extensibility audit fixes
+
+Inspect each affected source path immediately before changing it. Make only the smallest changes needed.
+
+- [ ] Define core-owned launch metadata/strategy so activation does not need to grow another scattered `match CoreId`.
+- [ ] Define core-owned native validation metadata/strategy.
+- [ ] Preserve the current adapter contract and static dispatch unless a concrete implementation demonstrates a need to change them.
+- [ ] Add/extend adapter conformance tests for common invariants and required core-specific behavior.
+- [ ] Verify that existing sing-box, Xray, and Mihomo behavior remains unchanged.
+
+**Acceptance:** formatting, full tests, strict Clippy, release build, and diff checks pass locally; existing three-core activation and validation behavior is unchanged.
+
+### Phase 2 — Core catalog, install, and version lifecycle
+
+- [ ] Review the core ID/catalog, executable paths, release metadata, asset selection, archive extraction, checksums, and version parsing.
+- [ ] Add new cores to the catalog using the same explicit and auditable installation lifecycle.
+- [ ] Handle platform/architecture availability honestly; do not present unsupported assets as installable.
+- [ ] Test installation, upgrade, executable validation, and version detection for each added core.
+
+**Acceptance:** each added core can be discovered/installed/updated and reports its actual version; invalid or untrusted artifacts are rejected.
+
+### Phase 3 — Per-core capability and compatibility reporting
+
+- [ ] Add declarative capability profiles for each new core.
+- [ ] Evaluate every normalized node against each installed/available core independently.
+- [ ] Expose actionable compatibility reasons through CLI output and reports.
+- [ ] Keep recommendations advisory; no implicit core switching.
+- [ ] Add sanitized fixtures for supported and unsupported feature combinations.
+
+**Acceptance:** compatibility results are deterministic, explainable, version-aware where needed, and do not silently discard source options.
+
+### Phase 4 — Explicit core selection and preference
+
+- [ ] Review current CLI selection and activation flow before changing it.
+- [ ] Preserve explicit `--core` selection and current behavior when no preference exists.
+- [ ] If appropriate, add a persisted preferred-core setting with validation against installed cores.
+- [ ] Make list/show/status output clear about installed, selected, preferred, and compatible cores.
+- [ ] Never silently change the preferred or active core because another core scores better.
+
+**Acceptance:** users can explicitly select/switch cores; a saved preference is predictable and can be overridden per command.
+
+### Phase 5 — Concord integration
+
+Concord is the first Rust-based runtime candidate for implementation, subject to a fresh upstream source/license/release review before code is added.
+
+- [ ] Verify the exact upstream project, license, supported platforms, release artifacts, config schema, and current maintenance state.
+- [ ] Map Proxyctl's normalized model to Concord's native configuration without pretending full Mihomo/Clash parity.
+- [ ] Document unsupported Clash options and profile features.
+- [ ] Implement its adapter, capability profile, install metadata, launch/validation handling, and ordinary loopback activation.
+- [ ] Add sanitized fixtures and native config validation against the exact supported release.
+- [ ] Keep TUN disabled until a separate TUN-specific audit and host validation pass.
+
+**Acceptance:** supported nodes validate and activate through the loopback endpoint; unsupported features are reported; existing cores remain unaffected.
+
+### Phase 6 — meow-rs evaluation and possible integration
+
+- [ ] Recheck current source, license, releases, platform support, and runtime interface.
+- [ ] Determine whether it is suitable as a separately managed core rather than only an app-embedded kernel.
+- [ ] Compare its configuration and compatibility model with Proxyctl's normalized model.
+- [ ] Integrate only if it provides a maintainable, independently installable runtime with a clear user benefit.
+
+**Acceptance:** either a documented no-go decision with reasons, or a separately tested adapter and lifecycle integration.
+
+### Phase 7 — ClashRS evaluation and possible integration
+
+- [ ] Recheck current source, license, releases, maintenance, config compatibility, and platform support.
+- [ ] Compare its real compatibility surface with Concord and Mihomo.
+- [ ] Avoid duplicating a core that provides no meaningful additional compatibility or operational value.
+- [ ] Integrate only after the same adapter, installer, validation, and loopback acceptance criteria are met.
+
+**Acceptance:** either a documented no-go decision with reasons, or a separately tested adapter and lifecycle integration.
+
+### Phase 8 — Cross-core regression and operational validation
+
+- [ ] Run the complete adapter conformance matrix for every supported core.
+- [ ] Validate installation/update and process lifecycle for every core.
+- [ ] Validate loopback-only activation, stop, restart, and cleanup.
+- [ ] Benchmark comparable workloads on the maintainer's actual hardware; report methodology and resource use rather than relying on upstream marketing benchmarks.
+- [ ] Verify that core selection, importer behavior, storage, and existing three-core workflows have no regressions.
+- [ ] Revisit TUN eligibility independently for each core; do not infer it from loopback support.
+
+**Acceptance:** all supported cores pass the documented local test matrix and real-runtime checks. TUN remains experimental unless its separate host-validation matrix passes.
+
+### Deferred — UI application
+
+The separate `proxyctl-ui` repository is intentionally out of scope until the backend/core work above is complete and accepted. Backend interfaces should remain suitable for a future UI, but do not add UI dependencies or frontend work during these phases.
+
+## Incremental commit and verification process
+
+For every phase:
+
+1. Inspect the current local Git state and the exact source/docs that will be touched.
+2. Identify one cohesive, small change and explain its scope before applying it.
+3. Make the smallest implementation/documentation change.
+4. Review the diff for correctness, scope creep, safety invariants, and accidental unrelated edits.
+5. Run the narrow relevant tests first, then the required repository checks for the phase.
+6. Commit only after the checks pass. Use focused commit messages.
+7. Update this document's progress log in the same commit as the phase change where practical; otherwise make a dedicated documentation commit immediately after.
+8. Stop and report any failure instead of continuing to the next phase.
+
+No GitHub Actions/CI or `gh` automation is to be introduced. Local verification is performed by the maintainer on the target CachyOS machine. Never claim a test passed unless its output was actually observed.
+
+## Progress log
+
+| Date | Phase | Change | Commit | Verification |
+|---|---|---|---|---|
+| 2026-12-16 | Audit | Read-only review of the existing core architecture; no source changes | — | Static GitHub source review only; no tests run |
+| 2026-12-16 | Phase 0 | Added this approved roadmap | Pending | Documentation review; implementation not started |
+
+## Current next action
+
+Finish Phase 0 by linking this roadmap from `docs/PLAN.md`. Then inspect local repository status and synchronize the local view with the current remote before beginning Phase 1. Do not start Phase 1 against an unverified working tree.
