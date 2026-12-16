@@ -225,6 +225,20 @@ mod tests {
         })
         .expect("valid staged executable should be installed");
         assert!(called.get(), "the hook should run before replacement");
+
+        let skipped_destination = directory.path().join("skipped-core");
+        assert!(
+            replace_executable_with_hook(
+                &skipped_destination,
+                valid,
+                "1.2.3",
+                "--version",
+                |_replace| Ok(()),
+            )
+            .is_err(),
+            "a lifecycle hook must not report success without committing the replacement"
+        );
+        assert!(!skipped_destination.exists());
     }
 
     #[cfg(unix)]
