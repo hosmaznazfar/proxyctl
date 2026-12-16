@@ -411,3 +411,29 @@ pub(super) enum Command {
         prerelease: bool,
     },
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Cli;
+    use crate::cores::CoreId;
+
+    #[test]
+    fn use_command_accepts_every_core_in_the_catalog() {
+        for core in CoreId::ALL {
+            let result = Cli::try_parse_from([
+                "proxyctl",
+                "use",
+                "1",
+                "--core",
+                core.as_str(),
+            ]);
+            assert!(result.is_ok(), "CLI rejected catalog core {core}");
+        }
+    }
+
+    #[test]
+    fn use_command_rejects_unknown_cores() {
+        let result = Cli::try_parse_from(["proxyctl", "use", "1", "--core", "unknown"]);
+        assert!(result.is_err());
+    }
+}
