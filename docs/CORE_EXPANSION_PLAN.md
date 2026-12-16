@@ -78,7 +78,7 @@ Audit findings before implementation:
 Implementation sequence:
 
 - [x] Preserve the three compatibility outcomes in CLI output (`supported`, `unsupported`, `invalid`) and add a focused status-label regression test; local verification pending.
-- [ ] Complete the compatibility reason safety audit; the first confirmed leak (NaiveProxy transport value) is now redacted and covered by a regression test.
+- [x] Complete the shared compatibility-diagnostic safety audit: raw NaiveProxy transport values and user-controlled unknown/repeated option names are no longer echoed; regression tests cover redaction of names and values.
 - [ ] Improve per-node/per-core reporting only where the current output leaves an actionable gap; include installed/native-validation state without conflating it with semantic compatibility.
 - [ ] Add sanitized fixtures for supported, unsupported, and invalid combinations across all current adapters.
 - [ ] Keep recommendations advisory; never switch a selected or preferred core implicitly.
@@ -173,6 +173,7 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 
 | 2026-12-16 | Phase 3 | Corrected `proxyctl check` so invalid node data is labelled `invalid` rather than being conflated with unsupported core features; added coverage for all three status labels | `b2ca8efe` | Maintainer local focused and full checks pending |
 | 2026-12-16 | Phase 3 | Removed raw NaiveProxy transport values from compatibility diagnostics and added a regression test asserting transport values and credentials are not echoed | `8018840f`, `6ca60bfe` | Focused local test pending; broader diagnostic-safety audit remains open |
+| 2026-12-16 | Phase 3 | Redacted user-controlled option names from unknown/repeated-option diagnostics and added regression coverage proving option names and values are not echoed | `2a4f2fcc`, `595dfcf2`, `64878d0b` | Focused local test pending |
 
 ## Current next action
 
