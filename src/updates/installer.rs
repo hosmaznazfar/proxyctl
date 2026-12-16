@@ -19,6 +19,17 @@ pub fn replace_executable(
     expected_version: &str,
     version_argument: &str,
 ) -> anyhow::Result<()> {
+    replace_executable_with_hook(destination, bytes, expected_version, version_argument, || Ok(()))
+}
+
+/// Run the lifecycle hook only after the staged executable has passed validation.
+pub fn replace_executable_with_hook(
+    destination: &Path,
+    bytes: &[u8],
+    expected_version: &str,
+    version_argument: &str,
+    before_replace: impl FnOnce() -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
     let parent = destination
         .parent()
         .context("executable destination has no parent")?;
@@ -56,6 +67,7 @@ pub fn replace_executable(
             reported_version_matches(&version_output, expected_version),
             "staged executable version does not match expected release {expected_version}"
         );
+        before_replace().context("pre-replacement lifecycle action failed")?;
         fs::rename(&staged, &destination).with_context(|| {
             format!(
                 "could not safely install {}; previous executable was preserved",
