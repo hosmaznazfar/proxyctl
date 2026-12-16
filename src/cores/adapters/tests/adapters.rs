@@ -1,6 +1,21 @@
 use super::*;
 
 #[test]
+fn naiveproxy_compatibility_reason_does_not_echo_transport_values() {
+    let node = parse_proxy_url(
+        "naive://user:password@example.com:443?transport=secret-transport-value",
+    )
+    .unwrap();
+
+    let compatibility = adapter(CoreId::SingBox).compatibility(&node);
+    assert_eq!(compatibility.status, CompatibilityStatus::Unsupported);
+    let reason = compatibility.reason.unwrap();
+    assert!(reason.contains("NaiveProxy transport"));
+    assert!(!reason.contains("secret-transport-value"));
+    assert!(!reason.contains("password"));
+}
+
+#[test]
 fn vmess_numeric_alter_id_is_preserved_and_validated() {
     use base64::{Engine as _, engine::general_purpose};
 
