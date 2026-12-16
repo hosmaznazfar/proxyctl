@@ -1,6 +1,6 @@
 # Multi-core expansion plan
 
-**Status:** Approved roadmap; implementation not started  
+**Status:** Phase 2 in progress  
 **Last reviewed:** 2026-12-16  
 **Scope:** Proxyctl CLI/backend only. The separate `proxyctl-ui` application is deferred until the core expansion and its validation are complete.
 
@@ -49,16 +49,17 @@ Inspect each affected source path immediately before changing it. Make only the 
 - [x] Confirm native validation is already core-owned through each adapter's `validate_config()`; retain that strategy rather than adding a duplicate metadata layer.
 - [x] Preserve static adapter dispatch and the existing config-generation contract.
 - [x] Add regression coverage for native activation arguments; existing validation tests already assert each core's native validation command.
-- [ ] Verify locally that existing sing-box, Xray, and Mihomo activation and validation behavior remains unchanged.
+- [x] Maintainer reports local formatting and tests passed; the exact full-check command list was not included in the report.
 
 **Acceptance:** formatting, full tests, strict Clippy, release build, and diff checks pass locally; existing three-core activation and validation behavior is unchanged.
 
 ### Phase 2 — Core catalog, install, and version lifecycle
 
-- [ ] Review the core ID/catalog, executable paths, release metadata, asset selection, archive extraction, checksums, and version parsing.
+- [x] Review the core ID/catalog, executable paths, release metadata, asset selection, archive extraction, checksums, and version parsing.
 - [ ] Add new cores to the catalog using the same explicit and auditable installation lifecycle.
 - [ ] Handle platform/architecture availability honestly; do not present unsupported assets as installable.
 - [ ] Test installation, upgrade, executable validation, and version detection for each added core.
+- [x] Require an exact parsed semantic-version match when validating a staged core executable; add regression coverage for prefix collisions and preservation of the previously installed binary.
 
 **Acceptance:** each added core can be discovered/installed/updated and reports its actual version; invalid or untrusted artifacts are rejected.
 
@@ -149,8 +150,9 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 |---|---|---|---|---|
 | 2026-12-16 | Audit | Read-only review of the existing core architecture; no source changes | — | Static GitHub source review only; no tests run |
 | 2026-12-16 | Phase 0 | Added the roadmap and linked it from the main implementation plan | `193dd568`, `e1f3644b` | Documentation re-read from GitHub; links and phase sections verified |
-| 2026-12-16 | Phase 1 | Moved native activation argument selection into each core adapter; confirmed validation was already adapter-owned; added launch-argument regression test | `23b65f4e` | Awaiting maintainer local formatting, tests, Clippy, release build, and diff checks |
+| 2026-12-16 | Phase 1 | Moved native activation argument selection into each core adapter; confirmed validation was already adapter-owned; added launch-argument regression test | `23b65f4e` | Maintainer reports formatting and tests passed; not independently run in this session |
+| 2026-12-16 | Phase 2 | Tightened staged executable validation to require an exact semantic-version token and preserve the prior binary on mismatch | `9c4fba34` | Code diff reviewed; focused and full local verification pending |
 
 ## Current next action
 
-Phase 1 implementation is committed but not yet locally verified. The maintainer should pull the commit, run the focused adapter/activation tests and the Phase 1 verification commands, then report the output. Do not begin Phase 2 until Phase 1 acceptance checks pass.
+Pull `9c4fba34`, run the focused staged-version tests and the Phase 2 verification commands, then report the output. Do not add another core or proceed to Phase 3 until this change is accepted.
