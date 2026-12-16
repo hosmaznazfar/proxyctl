@@ -1,6 +1,6 @@
 # Multi-core expansion plan
 
-**Status:** Phase 2 in progress  
+**Status:** Phase 3 in progress  
 **Last reviewed:** 2026-12-16  
 **Scope:** Proxyctl CLI/backend only. The separate `proxyctl-ui` application is deferred until the core expansion and its validation are complete.
 
@@ -78,7 +78,7 @@ Audit findings before implementation:
 Implementation sequence:
 
 - [x] Preserve the three compatibility outcomes in CLI output (`supported`, `unsupported`, `invalid`) and add a focused status-label regression test; local verification pending.
-- [ ] Review compatibility reason safety and make sure diagnostics never echo credentials or raw option values.
+- [ ] Complete the compatibility reason safety audit; the first confirmed leak (NaiveProxy transport value) is now redacted and covered by a regression test.
 - [ ] Improve per-node/per-core reporting only where the current output leaves an actionable gap; include installed/native-validation state without conflating it with semantic compatibility.
 - [ ] Add sanitized fixtures for supported, unsupported, and invalid combinations across all current adapters.
 - [ ] Keep recommendations advisory; never switch a selected or preferred core implicitly.
@@ -172,7 +172,8 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 | 2026-12-16 | Phase 2 | Reviewed release selection, official metadata endpoint constraints, asset URL allowlisting, bounded downloads, mandatory SHA-256 verification, archive extraction policy, current three-core asset resolvers, and active/TUN stop behavior during replacement; no further source change was warranted | — | Static source review; maintainer reports full local formatting, test, strict Clippy, release build, and diff checks passed after the redundant-closure fix |
 
 | 2026-12-16 | Phase 3 | Corrected `proxyctl check` so invalid node data is labelled `invalid` rather than being conflated with unsupported core features; added coverage for all three status labels | `b2ca8efe` | Maintainer local focused and full checks pending |
+| 2026-12-16 | Phase 3 | Removed raw NaiveProxy transport values from compatibility diagnostics and added a regression test asserting transport values and credentials are not echoed | `8018840f`, `6ca60bfe` | Focused local test pending; broader diagnostic-safety audit remains open |
 
 ## Current next action
 
-The Phase 2 lifecycle baseline for the currently supported three cores has passed source review and local verification. New-core catalog entries remain intentionally pending candidate selection and a candidate-specific asset/install audit. Next, inspect the normalized node model and adapter surfaces to prepare the Phase 3 capability/compatibility design; do not add a runtime core or begin UI work during that audit.
+The Phase 2 lifecycle baseline for the currently supported three cores has passed source review and local verification. New-core catalog entries remain intentionally pending candidate selection and a candidate-specific asset/install audit. Continue the Phase 3 diagnostic-safety audit, then review actionable per-node/per-core reporting and add sanitized capability fixtures. Use focused tests for each small change; reserve the full suite for phase acceptance. Do not add a runtime core or begin UI work during this phase.
