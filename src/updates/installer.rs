@@ -24,7 +24,7 @@ pub fn replace_executable(
         bytes,
         expected_version,
         version_argument,
-        || Ok(()),
+        |replace| replace(),
     )
 }
 
@@ -198,7 +198,7 @@ mod tests {
         let invalid = b"#!/bin/sh\nprintf 'wrong version\\n'\n";
 
         assert!(
-            replace_executable_with_hook(&destination, invalid, "1.2.3", "--version", || {
+            replace_executable_with_hook(&destination, invalid, "1.2.3", "--version", |_replace| {
                 called.set(true);
                 Ok(())
             },)
@@ -210,9 +210,9 @@ mod tests {
         );
 
         let valid = b"#!/bin/sh\nprintf 'core version 1.2.3\\n'\n";
-        replace_executable_with_hook(&destination, valid, "1.2.3", "--version", || {
+        replace_executable_with_hook(&destination, valid, "1.2.3", "--version", |replace| {
             called.set(true);
-            Ok(())
+            replace()
         })
         .expect("valid staged executable should be installed");
         assert!(called.get(), "the hook should run before replacement");
