@@ -175,7 +175,7 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 | 2026-12-16 | Phase 3 | Removed raw NaiveProxy transport values from compatibility diagnostics and added a regression test asserting transport values and credentials are not echoed | `8018840f`, `6ca60bfe` | Focused local test pending; broader diagnostic-safety audit remains open |
 | 2026-12-16 | Phase 3 | Redacted user-controlled option names from unknown/repeated-option diagnostics and added regression coverage proving option names and values are not echoed | `2a4f2fcc`, `595dfcf2`, `64878d0b`, `b63886da` | Focused regression test passed; unused binding removed |
 | 2026-12-16 | Phase 3 | Added a sanitized three-adapter compatibility matrix; reviewed remaining compatibility diagnostics and `proxyctl check` output paths, finding no further actionable reporting or raw-option leakage issue | `1238efdd`, `e40e5dea` | Maintainer reports focused matrix test passed; static source review only for the reporting/diagnostic follow-up |
-| 2026-12-16 | Phase 3 | Completed the current-core capability-fixture and selection-safety review; existing tests cover protocol/feature-specific support boundaries, and current activation has no implicit compatibility-based core switching | `99d3aa94`, `c7a1b9d0` | Static source review; full Phase 3 acceptance checks pending |
+| 2026-12-16 | Phase 3 | Completed the current-core capability-fixture and selection-safety review; existing tests cover protocol/feature-specific support boundaries, and current activation has no implicit compatibility-based core switching | `99d3aa94` | Static source review; full Phase 3 acceptance checks pending |
 
 ## Current next action
 
