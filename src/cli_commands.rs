@@ -414,6 +414,7 @@ pub(super) enum Command {
 
 #[cfg(test)]
 mod tests {
+    use clap::Parser;
     use super::Cli;
     use crate::cores::CoreId;
 
