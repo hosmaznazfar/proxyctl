@@ -6,7 +6,7 @@ use crate::{
     cores::{CoreId, archive::extract_binary, core_binary_path, core_install_directory, releases},
     updates::{
         artifact::{download, verify_sha256},
-        installer::replace_executable,
+        installer::replace_executable_with_hook,
         release::{ReleaseChannel, latest_release},
     },
 };
@@ -48,8 +48,14 @@ pub fn install_or_update(
     verify_sha256(&archive, digest).context("upstream archive failed SHA-256 verification")?;
     let binary = extract_binary(&archive, spec.format, core.executable_name())?;
     let destination = core_install_directory(core)?.join(core.executable_name());
-    replace_executable(&destination, &binary, version, core.version_argument())
-        .with_context(|| format!("could not install verified {core} executable"))?;
+    replace_executable_with_hook(
+        &destination,
+        &binary,
+        version,
+        core.version_argument(),
+        before_replace,
+    )
+    .with_context(|| format!("could not install verified {core} executable"))?;
     println!("{core}: installed version {version}.");
     Ok(())
 }
