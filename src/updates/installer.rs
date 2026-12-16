@@ -19,7 +19,13 @@ pub fn replace_executable(
     expected_version: &str,
     version_argument: &str,
 ) -> anyhow::Result<()> {
-    replace_executable_with_hook(destination, bytes, expected_version, version_argument, || Ok(()))
+    replace_executable_with_hook(
+        destination,
+        bytes,
+        expected_version,
+        version_argument,
+        || Ok(()),
+    )
 }
 
 /// Run the lifecycle hook only after the staged executable has passed validation.
@@ -190,31 +196,22 @@ mod tests {
         let invalid = b"#!/bin/sh\nprintf 'wrong version\\n'\n";
 
         assert!(
-            replace_executable_with_hook(
-                &destination,
-                invalid,
-                "1.2.3",
-                "--version",
-                || {
-                    called.set(true);
-                    Ok(())
-                },
-            )
-            .is_err()
-        );
-        assert!(!called.get(), "invalid staged binaries must not stop active cores");
-
-        let valid = b"#!/bin/sh\nprintf 'core version 1.2.3\\n'\n";
-        replace_executable_with_hook(
-            &destination,
-            valid,
-            "1.2.3",
-            "--version",
-            || {
+            replace_executable_with_hook(&destination, invalid, "1.2.3", "--version", || {
                 called.set(true);
                 Ok(())
-            },
-        )
+            },)
+            .is_err()
+        );
+        assert!(
+            !called.get(),
+            "invalid staged binaries must not stop active cores"
+        );
+
+        let valid = b"#!/bin/sh\nprintf 'core version 1.2.3\\n'\n";
+        replace_executable_with_hook(&destination, valid, "1.2.3", "--version", || {
+            called.set(true);
+            Ok(())
+        })
         .expect("valid staged executable should be installed");
         assert!(called.get(), "the hook should run before replacement");
     }
