@@ -56,10 +56,13 @@ impl FromStr for CoreId {
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         let normalized = value.trim().to_ascii_lowercase();
-        Self::ALL.into_iter().find(|core| core.as_str() == normalized).with_context(|| {
-            let expected = Self::ALL.map(Self::as_str).join(", ");
-            format!("unknown core '{value}'; expected {expected}")
-        })
+        Self::ALL
+            .into_iter()
+            .find(|core| core.as_str() == normalized)
+            .with_context(|| {
+                let expected = Self::ALL.map(Self::as_str).join(", ");
+                format!("unknown core '{value}'; expected {expected}")
+            })
     }
 }
 

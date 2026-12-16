@@ -414,20 +414,14 @@ pub(super) enum Command {
 
 #[cfg(test)]
 mod tests {
-    use clap::Parser;
     use super::Cli;
     use crate::cores::CoreId;
+    use clap::Parser;
 
     #[test]
     fn use_command_accepts_every_core_in_the_catalog() {
         for core in CoreId::ALL {
-            let result = Cli::try_parse_from([
-                "proxyctl",
-                "use",
-                "1",
-                "--core",
-                core.as_str(),
-            ]);
+            let result = Cli::try_parse_from(["proxyctl", "use", "1", "--core", core.as_str()]);
             assert!(result.is_ok(), "CLI rejected catalog core {core}");
         }
     }
