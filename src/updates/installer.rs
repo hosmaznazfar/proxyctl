@@ -1,5 +1,6 @@
 //! Staging, validating, and installing executable artifacts.
 use anyhow::{Context, ensure};
+use semver::Version;
 use std::{
     fs::{self, OpenOptions},
     io::Write,
@@ -52,7 +53,7 @@ pub fn replace_executable(
         );
         let version_output = String::from_utf8_lossy(&output.stdout);
         ensure!(
-            version_output.contains(expected_version),
+            reported_version_matches(&version_output, expected_version),
             "staged executable version does not match expected release {expected_version}"
         );
         fs::rename(&staged, &destination).with_context(|| {
@@ -71,6 +72,27 @@ pub fn replace_executable(
         let _ = fs::remove_file(&staged);
     }
     result
+}
+
+fn reported_version_matches(output: &str, expected: &str) -> bool {
+    let Ok(expected) = Version::parse(expected) else {
+        return false;
+    };
+
+    output
+        .split_whitespace()
+        .filter_map(|part| {
+            let token = part
+                .trim_matches(|character: char| {
+                    !character.is_ascii_alphanumeric()
+                        && character != '.'
+                        && character != '-'
+                        && character != '+'
+                })
+                .trim_start_matches('v');
+            Version::parse(token).ok()
+        })
+        .any(|reported| reported == expected)
 }
 
 /// Execute the staged artifact, retrying only Linux ETXTBSY transient races.
@@ -129,6 +151,16 @@ fn set_executable_permissions(_path: &Path) -> anyhow::Result<()> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn staged_version_matching_requires_an_exact_semver_token() {
+        assert!(reported_version_matches("core version 1.2.3", "1.2.3"));
+        assert!(reported_version_matches("core version v1.2.3", "1.2.3"));
+        assert!(reported_version_matches("core version 1.2.3-alpha.1", "1.2.3-alpha.1"));
+        assert!(!reported_version_matches("core version 1.2.30", "1.2.3"));
+        assert!(!reported_version_matches("core version 1.2.3-alpha.10", "1.2.3-alpha.1"));
+        assert!(!reported_version_matches("core version unknown", "1.2.3"));
+    }
+
     #[cfg(unix)]
     #[test]
     fn closes_staged_file_before_executing_version_check() {
@@ -145,6 +177,33 @@ mod tests {
             .expect("installed executable should run");
         assert!(output.status.success());
         assert!(String::from_utf8_lossy(&output.stdout).contains("1.2.3"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_version_prefix_collision_and_preserves_previous_executable() {
+        let directory = tempfile::tempdir().expect("temporary directory");
+        let destination = directory.path().join("managed-core");
+        let current = b"#!/bin/sh\nprintf 'core version 1.2.3\\n'\n";
+        let mismatched = b"#!/bin/sh\nprintf 'core version 1.2.30\\n'\n";
+
+        replace_executable(&destination, current, "1.2.3", "--version")
+            .expect("initial executable should install");
+
+        assert!(
+            replace_executable(&destination, mismatched, "1.2.3", "--version").is_err(),
+            "a 1.2.30 executable must not satisfy the expected 1.2.3 release"
+        );
+
+        let output = Command::new(&destination)
+            .arg("--version")
+            .output()
+            .expect("previous executable should remain usable");
+        assert!(output.status.success());
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout).trim(),
+            "core version 1.2.3"
+        );
     }
 
     #[cfg(unix)]
