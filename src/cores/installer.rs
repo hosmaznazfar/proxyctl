@@ -15,7 +15,7 @@ pub fn install_or_update(
     core: CoreId,
     check_only: bool,
     channel: ReleaseChannel,
-    before_replace: impl FnOnce() -> anyhow::Result<()>,
+    before_replace: impl FnOnce(&mut dyn FnMut() -> anyhow::Result<()>) -> anyhow::Result<()>,
 ) -> anyhow::Result<()> {
     ensure!(
         cfg!(all(target_os = "linux", target_arch = "x86_64")),
