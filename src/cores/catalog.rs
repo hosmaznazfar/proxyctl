@@ -12,6 +12,11 @@ pub enum CoreId {
 impl CoreId {
     pub const ALL: [Self; 3] = [Self::SingBox, Self::Xray, Self::Mihomo];
 
+    /// Build the CLI's accepted core-name list from the authoritative core catalog.
+    pub fn cli_value_parser() -> clap::builder::PossibleValuesParser {
+        clap::builder::PossibleValuesParser::new(Self::ALL.map(Self::as_str))
+    }
+
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::SingBox => "sing-box",
@@ -51,10 +56,10 @@ impl FromStr for CoreId {
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         let normalized = value.trim().to_ascii_lowercase();
-        Self::ALL
-            .into_iter()
-            .find(|core| core.as_str() == normalized)
-            .with_context(|| format!("unknown core '{value}'; expected sing-box, xray, or mihomo"))
+        Self::ALL.into_iter().find(|core| core.as_str() == normalized).with_context(|| {
+            let expected = Self::ALL.map(Self::as_str).join(", ");
+            format!("unknown core '{value}'; expected {expected}")
+        })
     }
 }
 
