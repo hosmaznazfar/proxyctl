@@ -61,7 +61,7 @@ Inspect each affected source path immediately before changing it. Make only the 
 - [ ] Test installation, upgrade, executable validation, and version detection for each added core.
 - [x] Require an exact parsed semantic-version match when validating a staged core executable; add regression coverage for prefix collisions and preservation of the previously installed binary.
 - [x] Derive all CLI core-name validators and unknown-core error hints from the authoritative `CoreId` catalog instead of maintaining repeated name lists.
-- [x] Defer stopping an active core until the replacement artifact has passed download, checksum, extraction, and staged-version validation; avoid stopping for no-op or check-only operations.
+- [x] Defer stopping an active core until the replacement artifact has passed download, checksum, extraction, and staged-version validation; avoid stopping for no-op or check-only operations. Keep the activation lock held through the atomic rename so a concurrent activation cannot race the replacement.
 
 **Acceptance:** each added core can be discovered/installed/updated and reports its actual version; invalid or untrusted artifacts are rejected.
 
@@ -163,3 +163,5 @@ Continue the Phase 2 audit by reviewing managed-core lifecycle edge cases and th
 | 2026-12-16 | Phase 2 | Deferred active-core stop until the verified replacement boundary; added a hook regression test proving invalid staged binaries do not invoke the stop hook | `b6aa1441`, `6596e8df`, `ad5631ee`, `2ab626f5`, `c5319c3b`, `cd2a330d` | Source diff reviewed; focused and full local checks pending |
 
 | 2026-12-16 | Phase 2 | Deferred active-core stop until the verified replacement boundary; added a regression test proving invalid staged binaries do not invoke the stop hook | `b6aa1441`, `6596e8df`, `ad5631ee`, `2ab626f5`, `c5319c3b`, `cd2a330d` | Maintainer reports focused and full repository checks passed |
+
+| 2026-12-16 | Phase 2 | Closed the activation/replacement race by holding the activation lock through the atomic rename; made the installer hook require the replacement callback to commit and added regression coverage for skipped commits | `c60ed8a0`, `9e37f7f7`, `ea7e257b`, `86e8a2ea`, `d06e7c59`, `ce6802a2`, `a1714442` | Source review complete; focused and full local checks pending |
