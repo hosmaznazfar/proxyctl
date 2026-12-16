@@ -155,9 +155,15 @@ mod tests {
     fn staged_version_matching_requires_an_exact_semver_token() {
         assert!(reported_version_matches("core version 1.2.3", "1.2.3"));
         assert!(reported_version_matches("core version v1.2.3", "1.2.3"));
-        assert!(reported_version_matches("core version 1.2.3-alpha.1", "1.2.3-alpha.1"));
+        assert!(reported_version_matches(
+            "core version 1.2.3-alpha.1",
+            "1.2.3-alpha.1"
+        ));
         assert!(!reported_version_matches("core version 1.2.30", "1.2.3"));
-        assert!(!reported_version_matches("core version 1.2.3-alpha.10", "1.2.3-alpha.1"));
+        assert!(!reported_version_matches(
+            "core version 1.2.3-alpha.10",
+            "1.2.3-alpha.1"
+        ));
         assert!(!reported_version_matches("core version unknown", "1.2.3"));
     }
 
