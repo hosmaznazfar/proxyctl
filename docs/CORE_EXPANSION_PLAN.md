@@ -77,7 +77,7 @@ Audit findings before implementation:
 
 Implementation sequence:
 
-- [ ] Preserve the three compatibility outcomes in CLI output (`supported`, `unsupported`, `invalid`) and add focused regression tests.
+- [x] Preserve the three compatibility outcomes in CLI output (`supported`, `unsupported`, `invalid`) and add a focused status-label regression test; local verification pending.
 - [ ] Review compatibility reason safety and make sure diagnostics never echo credentials or raw option values.
 - [ ] Improve per-node/per-core reporting only where the current output leaves an actionable gap; include installed/native-validation state without conflating it with semantic compatibility.
 - [ ] Add sanitized fixtures for supported, unsupported, and invalid combinations across all current adapters.
@@ -170,6 +170,8 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 | 2026-12-16 | Phase 2 | Closed the activation/replacement race by holding the activation lock through the atomic rename; required the lifecycle hook to commit replacement; removed two redundant closures flagged by strict Clippy | `c60ed8a0`, `9e37f7f7`, `ea7e257b`, `86e8a2ea`, `d06e7c59`, `ce6802a2`, `a1714442`, `17be66e4`, `0c32fcf5` | Maintainer reports formatting, all-target/all-feature tests (776 main tests plus remaining test targets), strict Clippy, release binary build, and `git diff --check` passed |
 
 | 2026-12-16 | Phase 2 | Reviewed release selection, official metadata endpoint constraints, asset URL allowlisting, bounded downloads, mandatory SHA-256 verification, archive extraction policy, current three-core asset resolvers, and active/TUN stop behavior during replacement; no further source change was warranted | — | Static source review; maintainer reports full local formatting, test, strict Clippy, release build, and diff checks passed after the redundant-closure fix |
+
+| 2026-12-16 | Phase 3 | Corrected `proxyctl check` so invalid node data is labelled `invalid` rather than being conflated with unsupported core features; added coverage for all three status labels | `b2ca8efe` | Maintainer local focused and full checks pending |
 
 ## Current next action
 
