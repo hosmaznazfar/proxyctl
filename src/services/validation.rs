@@ -4,12 +4,12 @@ use std::path::Path;
 use anyhow::Context;
 
 use crate::{
-    cores::{CoreId, adapters, core_binary_path},
+    cores::{CoreId, adapters},
     database::NodeDatabase,
 };
 
 /// Validate one stored node against a selected core, or every installed core when omitted.
-/// Unsupported combinations are reported but are not treated as validation failures.
+/// Unsupported combinations and invalid node data are reported separately.
 pub fn check_node(
     database_path: &Path,
     node_id: u64,
@@ -51,6 +51,14 @@ pub fn check_nodes(
     Ok(())
 }
 
+fn compatibility_status_label(status: adapters::CompatibilityStatus) -> &'static str {
+    match status {
+        adapters::CompatibilityStatus::Supported => "supported",
+        adapters::CompatibilityStatus::Unsupported => "unsupported",
+        adapters::CompatibilityStatus::Invalid => "invalid",
+    }
+}
+
 fn check_one_node(
     database_path: &Path,
     node_id: u64,
@@ -78,7 +86,8 @@ fn check_one_node(
         let compatibility = adapter.compatibility(&node);
         if !compatibility.is_supported() {
             println!(
-                "{core}: unsupported ({})",
+                "{core}: {} ({})",
+                compatibility_status_label(compatibility.status),
                 compatibility
                     .reason
                     .as_deref()
@@ -87,7 +96,7 @@ fn check_one_node(
             continue;
         }
 
-        let executable = core_binary_path(core)?;
+        let executable = crate::cores::core_binary_path(core)?;
         if !executable.is_file() {
             println!("{core}: compatible, but not installed by proxyctl.");
             continue;
@@ -119,4 +128,26 @@ fn check_one_node(
         );
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::compatibility_status_label;
+    use crate::cores::adapters::CompatibilityStatus;
+
+    #[test]
+    fn compatibility_statuses_keep_distinct_cli_labels() {
+        assert_eq!(
+            compatibility_status_label(CompatibilityStatus::Supported),
+            "supported"
+        );
+        assert_eq!(
+            compatibility_status_label(CompatibilityStatus::Unsupported),
+            "unsupported"
+        );
+        assert_eq!(
+            compatibility_status_label(CompatibilityStatus::Invalid),
+            "invalid"
+        );
+    }
 }
