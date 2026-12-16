@@ -61,7 +61,7 @@ Inspect each affected source path immediately before changing it. Make only the 
 - [ ] Test installation, upgrade, executable validation, and version detection for each added core.
 - [x] Require an exact parsed semantic-version match when validating a staged core executable; add regression coverage for prefix collisions and preservation of the previously installed binary.
 - [x] Derive all CLI core-name validators and unknown-core error hints from the authoritative `CoreId` catalog instead of maintaining repeated name lists.
-- [ ] Defer stopping an active core until the replacement artifact has passed download, checksum, extraction, and staged-version validation; avoid stopping for no-op or check-only operations.
+- [x] Defer stopping an active core until the replacement artifact has passed download, checksum, extraction, and staged-version validation; avoid stopping for no-op or check-only operations.
 
 **Acceptance:** each added core can be discovered/installed/updated and reports its actual version; invalid or untrusted artifacts are rejected.
 
@@ -158,6 +158,8 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 
 ## Current next action
 
-Review and test the active-core replacement lifecycle change. The stop callback now runs only after the new executable has been downloaded, checksum-verified, extracted, and passed staged version validation; it is not invoked for already-current or check-only operations. Focused tests and full repository checks are pending. Do not add another core or proceed to Phase 3 until the maintainer confirms the checks pass.
+Continue the Phase 2 audit by reviewing managed-core lifecycle edge cases and the release/asset contract before deciding whether any further changes are needed. Do not add another core or proceed to Phase 3 until Phase 2 acceptance is complete.
 
 | 2026-12-16 | Phase 2 | Deferred active-core stop until the verified replacement boundary; added a hook regression test proving invalid staged binaries do not invoke the stop hook | `b6aa1441`, `6596e8df`, `ad5631ee`, `2ab626f5`, `c5319c3b`, `cd2a330d` | Source diff reviewed; focused and full local checks pending |
+
+| 2026-12-16 | Phase 2 | Deferred active-core stop until the verified replacement boundary; added a regression test proving invalid staged binaries do not invoke the stop hook | `b6aa1441`, `6596e8df`, `ad5631ee`, `2ab626f5`, `c5319c3b`, `cd2a330d` | Maintainer reports focused and full repository checks passed |
