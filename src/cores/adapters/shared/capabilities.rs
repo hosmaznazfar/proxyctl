@@ -303,8 +303,7 @@ pub(crate) fn validate_for_core(
         && option_string(node, "transport").is_some_and(|transport| transport != "https")
     {
         return Err(Compatibility::unsupported(format!(
-            "{core} does not implement NaiveProxy {} transport",
-            option_string(node, "transport").unwrap_or_default()
+            "{core} does not implement this NaiveProxy transport"
         )));
     }
     if node.protocol == Protocol::ShadowsocksR && !capabilities.shadowsocksr {
