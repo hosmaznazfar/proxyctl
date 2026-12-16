@@ -559,10 +559,7 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         let mut seen = std::collections::BTreeSet::new();
         for entry in &node.option_entries {
             if entry.key != "alpn" && !seen.insert(entry.key.as_str()) {
-                return Err(format!(
-                    "option '{}' is repeated and cannot be mapped safely",
-                    entry.key
-                ));
+                return Err("an option is repeated and cannot be mapped safely".into());
             }
         }
     }
