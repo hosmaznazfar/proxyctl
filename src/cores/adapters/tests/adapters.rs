@@ -1,6 +1,54 @@
 use super::*;
 
 #[test]
+fn compatibility_status_matrix_covers_all_adapters_with_sanitized_inputs() {
+    let cases = [
+        (
+            "vless://11111111-1111-4111-8111-111111111111@example.com:443",
+            [
+                CompatibilityStatus::Supported,
+                CompatibilityStatus::Supported,
+                CompatibilityStatus::Supported,
+            ],
+        ),
+        (
+            "hysteria2://synthetic-secret@example.com:443",
+            [
+                CompatibilityStatus::Supported,
+                CompatibilityStatus::Unsupported,
+                CompatibilityStatus::Supported,
+            ],
+        ),
+        (
+            "vless://11111111-1111-4111-8111-111111111111@example.com:443?sni=first-value&sni=second-value",
+            [
+                CompatibilityStatus::Invalid,
+                CompatibilityStatus::Invalid,
+                CompatibilityStatus::Invalid,
+            ],
+        ),
+    ];
+    let cores = [CoreId::SingBox, CoreId::Xray, CoreId::Mihomo];
+
+    for (url, expected_statuses) in cases {
+        let node = parse_proxy_url(url).unwrap();
+        for (core, expected) in cores.into_iter().zip(expected_statuses) {
+            let compatibility = adapter(core).compatibility(&node);
+            assert_eq!(
+                compatibility.status, expected,
+                "{core} compatibility for {}",
+                node.protocol
+            );
+            if let Some(reason) = compatibility.reason {
+                assert!(!reason.contains("synthetic-secret"));
+                assert!(!reason.contains("first-value"));
+                assert!(!reason.contains("second-value"));
+            }
+        }
+    }
+}
+
+#[test]
 fn compatibility_diagnostics_do_not_echo_user_controlled_option_names_or_values() {
     let unknown = parse_proxy_url(
         "vless://11111111-1111-4111-8111-111111111111@example.com:443?secret-option-name=secret-option-value",
