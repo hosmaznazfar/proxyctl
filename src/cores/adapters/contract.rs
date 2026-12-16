@@ -1,5 +1,5 @@
 //! Stable adapter contract and cross-core configuration types.
-use std::path::Path;
+use std::{ffi::OsString, path::Path};
 
 use crate::{cores::CoreId, domain::ProxyNode};
 
@@ -80,6 +80,10 @@ pub trait CoreAdapter {
         node: &ProxyNode,
         listen_port: u16,
     ) -> anyhow::Result<GeneratedConfig>;
+
+    /// Return the native process arguments used to launch this core with a generated
+    /// loopback activation config. The executable itself is supplied by core management.
+    fn activation_args(&self, config: &Path) -> Vec<OsString>;
 
     /// Describe how the native core obtains its TUN device.
     fn tun_attachment_mode(&self) -> TunAttachmentMode {

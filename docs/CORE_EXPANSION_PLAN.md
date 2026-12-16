@@ -45,11 +45,11 @@ This plan records the agreed implementation sequence after the read-only core ar
 
 Inspect each affected source path immediately before changing it. Make only the smallest changes needed.
 
-- [ ] Define core-owned launch metadata/strategy so activation does not need to grow another scattered `match CoreId`.
-- [ ] Define core-owned native validation metadata/strategy.
-- [ ] Preserve the current adapter contract and static dispatch unless a concrete implementation demonstrates a need to change them.
-- [ ] Add/extend adapter conformance tests for common invariants and required core-specific behavior.
-- [ ] Verify that existing sing-box, Xray, and Mihomo behavior remains unchanged.
+- [x] Define core-owned launch arguments in the adapter contract; activation now delegates native argument selection to the selected adapter.
+- [x] Confirm native validation is already core-owned through each adapter's `validate_config()`; retain that strategy rather than adding a duplicate metadata layer.
+- [x] Preserve static adapter dispatch and the existing config-generation contract.
+- [x] Add regression coverage for native activation arguments; existing validation tests already assert each core's native validation command.
+- [ ] Verify locally that existing sing-box, Xray, and Mihomo activation and validation behavior remains unchanged.
 
 **Acceptance:** formatting, full tests, strict Clippy, release build, and diff checks pass locally; existing three-core activation and validation behavior is unchanged.
 
@@ -149,7 +149,8 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 |---|---|---|---|---|
 | 2026-12-16 | Audit | Read-only review of the existing core architecture; no source changes | — | Static GitHub source review only; no tests run |
 | 2026-12-16 | Phase 0 | Added the roadmap and linked it from the main implementation plan | `193dd568`, `e1f3644b` | Documentation re-read from GitHub; links and phase sections verified |
+| 2026-12-16 | Phase 1 | Moved native activation argument selection into each core adapter; confirmed validation was already adapter-owned; added launch-argument regression test | Pending | Awaiting maintainer local formatting, tests, Clippy, release build, and diff checks |
 
 ## Current next action
 
-Finish Phase 0 by linking this roadmap from `docs/PLAN.md`. Then inspect local repository status and synchronize the local view with the current remote before beginning Phase 1. Do not start Phase 1 against an unverified working tree.
+Phase 1 implementation is committed but not yet locally verified. The maintainer should pull the commit, run the focused adapter/activation tests and the Phase 1 verification commands, then report the output. Do not begin Phase 2 until Phase 1 acceptance checks pass.

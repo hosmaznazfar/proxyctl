@@ -1,4 +1,4 @@
-use std::{path::Path, process::Command};
+use std::{ffi::OsString, path::Path, process::Command};
 
 use anyhow::ensure;
 use serde_json::json;
@@ -74,6 +74,14 @@ impl CoreAdapter for XrayAdapter {
     fn core(&self) -> CoreId {
         CoreId::Xray
     }
+    fn activation_args(&self, config: &Path) -> Vec<OsString> {
+        vec![
+            OsString::from("run"),
+            OsString::from("-c"),
+            config.as_os_str().to_owned(),
+        ]
+    }
+
 
     fn compatibility(&self, node: &ProxyNode) -> Compatibility {
         match validate_for_core(&CAPABILITIES, node) {

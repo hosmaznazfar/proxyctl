@@ -535,3 +535,28 @@ fn vless_encryption_none_is_preserved_or_uses_native_default() {
         assert_eq!(mapped, "none", "{core}");
     }
 }
+
+#[test]
+fn adapters_provide_their_native_loopback_activation_arguments() {
+    let config = std::path::Path::new("/tmp/proxyctl-activation.json");
+    let cases = [
+        (
+            CoreId::SingBox,
+            vec!["run", "-c", "/tmp/proxyctl-activation.json"],
+        ),
+        (
+            CoreId::Xray,
+            vec!["run", "-c", "/tmp/proxyctl-activation.json"],
+        ),
+        (CoreId::Mihomo, vec!["-f", "/tmp/proxyctl-activation.json"]),
+    ];
+
+    for (core, expected) in cases {
+        let actual = adapter(core)
+            .activation_args(config)
+            .iter()
+            .map(|argument| argument.to_string_lossy().into_owned())
+            .collect::<Vec<_>>();
+        assert_eq!(actual, expected, "{core} activation arguments");
+    }
+}

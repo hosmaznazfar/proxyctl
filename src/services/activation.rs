@@ -185,14 +185,7 @@ fn activate_with_policy(
 
             let config = runtime.join(format!("active-{node_id}-{}-{port}.json", core.as_str()));
             let mut command = Command::new(&executable);
-            match core {
-                CoreId::SingBox | CoreId::Xray => {
-                    command.arg("run").arg("-c").arg(&config);
-                }
-                CoreId::Mihomo => {
-                    command.arg("-f").arg(&config);
-                }
-            }
+            command.args(adapter.activation_args(&config));
             let child = launch_managed(
                 &runtime,
                 &state_path,
