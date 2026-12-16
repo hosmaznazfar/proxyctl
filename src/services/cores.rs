@@ -33,9 +33,14 @@ pub fn setup(selected: Option<CoreId>) -> anyhow::Result<()> {
     let mut failures = Vec::new();
     for core in cores {
         if let Err(error) =
-            installer::install_or_update(core, false, ReleaseChannel::Stable, || {
-                crate::services::activation::stop_if_active_core(core)
-            })
+            installer::install_or_update(
+                core,
+                false,
+                ReleaseChannel::Stable,
+                |replace| {
+                    crate::services::activation::stop_if_active_core_then_replace(core, || replace())
+                },
+            )
         {
             eprintln!("{core}: {error:#}");
             failures.push(core);
@@ -79,8 +84,8 @@ pub fn update_installed(
     }
     let mut failures = Vec::new();
     for core in candidates {
-        if let Err(error) = installer::install_or_update(core, check_only, channel, || {
-            crate::services::activation::stop_if_active_core(core)
+        if let Err(error) = installer::install_or_update(core, check_only, channel, |replace| {
+            crate::services::activation::stop_if_active_core_then_replace(core, || replace())
         }) {
             eprintln!("{core}: {error:#}");
             failures.push(core);
