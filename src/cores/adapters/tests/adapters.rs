@@ -1,6 +1,31 @@
 use super::*;
 
 #[test]
+fn compatibility_diagnostics_do_not_echo_user_controlled_option_names_or_values() {
+    let unknown = parse_proxy_url(
+        "vless://11111111-1111-4111-8111-111111111111@example.com:443?secret-option-name=secret-option-value",
+    )
+    .unwrap();
+    let compatibility = adapter(CoreId::SingBox).compatibility(&unknown);
+    assert_eq!(compatibility.status, CompatibilityStatus::Unsupported);
+    let reason = compatibility.reason.unwrap();
+    assert!(reason.contains("option is not supported"));
+    assert!(!reason.contains("secret-option-name"));
+    assert!(!reason.contains("secret-option-value"));
+
+    let repeated = parse_proxy_url(
+        "vless://11111111-1111-4111-8111-111111111111@example.com:443?sni=first-secret-value&sni=second-secret-value",
+    )
+    .unwrap();
+    let compatibility = adapter(CoreId::SingBox).compatibility(&repeated);
+    assert_eq!(compatibility.status, CompatibilityStatus::Invalid);
+    let reason = compatibility.reason.unwrap();
+    assert!(reason.contains("option is repeated"));
+    assert!(!reason.contains("first-secret-value"));
+    assert!(!reason.contains("second-secret-value"));
+}
+
+#[test]
 fn naiveproxy_compatibility_reason_does_not_echo_transport_values() {
     let node =
         parse_proxy_url("naive://user:password@example.com:443?transport=secret-transport-value")
