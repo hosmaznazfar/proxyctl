@@ -78,7 +78,6 @@ impl CoreAdapter for MihomoAdapter {
         vec![OsString::from("-f"), config.as_os_str().to_owned()]
     }
 
-
     fn compatibility(&self, node: &ProxyNode) -> Compatibility {
         match validate_for_core(&CAPABILITIES, node) {
             Ok(()) => Compatibility::supported(),

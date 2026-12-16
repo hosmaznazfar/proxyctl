@@ -82,7 +82,6 @@ impl CoreAdapter for XrayAdapter {
         ]
     }
 
-
     fn compatibility(&self, node: &ProxyNode) -> Compatibility {
         match validate_for_core(&CAPABILITIES, node) {
             Ok(()) => Compatibility::supported(),
