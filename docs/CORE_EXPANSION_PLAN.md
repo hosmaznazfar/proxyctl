@@ -67,13 +67,24 @@ Inspect each affected source path immediately before changing it. Make only the 
 
 ### Phase 3 — Per-core capability and compatibility reporting
 
-- [ ] Add declarative capability profiles for each new core.
-- [ ] Evaluate every normalized node against each installed/available core independently.
-- [ ] Expose actionable compatibility reasons through CLI output and reports.
-- [ ] Keep recommendations advisory; no implicit core switching.
-- [ ] Add sanitized fixtures for supported and unsupported feature combinations.
+Audit findings before implementation:
 
-**Acceptance:** compatibility results are deterministic, explainable, version-aware where needed, and do not silently discard source options.
+- The three existing adapters already have separate declarative `CoreCapabilities` profiles, and the shared compatibility evaluator checks normalized `ProxyNode` data independently for each core.
+- Compatibility already distinguishes `Supported`, `Unsupported`, and `Invalid`; reasons are intended to be credential-free.
+- The current `proxyctl check` service prints every non-supported result as `unsupported`, so invalid node data is mislabelled. This is the first small correction.
+- `proxyctl check` already checks every core when `--core` is omitted, reports when a compatible core is not installed, and runs native validation only for installed compatible cores.
+- Keep existing profiles as the source of truth; do not add a second capability registry or duplicate protocol metadata. Revisit version-specific capability profiles only when a concrete upstream schema difference requires them.
+
+Implementation sequence:
+
+- [ ] Preserve the three compatibility outcomes in CLI output (`supported`, `unsupported`, `invalid`) and add focused regression tests.
+- [ ] Review compatibility reason safety and make sure diagnostics never echo credentials or raw option values.
+- [ ] Improve per-node/per-core reporting only where the current output leaves an actionable gap; include installed/native-validation state without conflating it with semantic compatibility.
+- [ ] Add sanitized fixtures for supported, unsupported, and invalid combinations across all current adapters.
+- [ ] Keep recommendations advisory; never switch a selected or preferred core implicitly.
+- [ ] For each future core, add its capability profile and fixtures alongside its adapter; evaluate upstream-version differences only when evidenced.
+
+**Acceptance:** compatibility results are deterministic, accurately distinguish invalid input from unsupported features, explain the reason without exposing secrets, and never silently discard source options. Native validation remains a separate check performed only when a compatible managed executable is installed.
 
 ### Phase 4 — Explicit core selection and preference
 
