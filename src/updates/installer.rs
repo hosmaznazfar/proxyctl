@@ -73,15 +73,24 @@ pub fn replace_executable_with_hook(
             reported_version_matches(&version_output, expected_version),
             "staged executable version does not match expected release {expected_version}"
         );
-        let mut replace = || {
-            fs::rename(&staged, &destination).with_context(|| {
-                format!(
-                    "could not safely install {}; previous executable was preserved",
-                    destination.display()
-                )
-            })
-        };
-        before_replace(&mut replace).context("pre-replacement lifecycle action failed")?;
+        let mut committed = false;
+        {
+            let mut replace = || {
+                fs::rename(&staged, &destination).with_context(|| {
+                    format!(
+                        "could not safely install {}; previous executable was preserved",
+                        destination.display()
+                    )
+                })?;
+                committed = true;
+                Ok(())
+            };
+            before_replace(&mut replace).context("pre-replacement lifecycle action failed")?;
+        }
+        ensure!(
+            committed,
+            "pre-replacement lifecycle hook returned without committing the executable"
+        );
         if let Ok(directory) = OpenOptions::new().read(true).open(&parent) {
             let _ = directory.sync_all();
         }
