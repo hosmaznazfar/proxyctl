@@ -1,6 +1,6 @@
 # Multi-core expansion plan
 
-**Status:** Phase 3 in progress  
+**Status:** Phase 4 in progress  
 **Last reviewed:** 2026-12-16  
 **Scope:** Proxyctl CLI/backend only. The separate `proxyctl-ui` application is deferred until the core expansion and its validation are complete.
 
@@ -82,13 +82,14 @@ Implementation sequence:
 - [x] Review per-node/per-core reporting: `proxyctl check` already separates semantic compatibility, managed installation presence, and native validation outcomes; no additional output change was justified.
 - [x] Add a sanitized compatibility-status matrix covering supported, unsupported, and invalid outcomes across all three current adapters.
 - [x] Confirm the current compatibility-check and activation paths do not auto-select or silently switch cores; keep any future recommendations advisory.
+- [x] Maintainer reports Phase 3 acceptance checks passed: formatting, all-target/all-feature tests, strict Clippy, release binary build, and diff checks.
 - [ ] For each future core, add its capability profile and fixtures alongside its adapter; evaluate upstream-version differences only when evidenced.
 
 **Acceptance:** compatibility results are deterministic, accurately distinguish invalid input from unsupported features, explain the reason without exposing secrets, and never silently discard source options. Native validation remains a separate check performed only when a compatible managed executable is installed.
 
 ### Phase 4 — Explicit core selection and preference
 
-- [ ] Review current CLI selection and activation flow before changing it.
+- [x] Review current CLI selection and activation flow before changing it: `proxyctl use` currently requires explicit `--core`; activation receives a concrete `CoreId`, checks node compatibility, and does not resolve or change preferences. `proxyctl cores` reports installed versions; `proxyctl status` reports the active session core. Compatibility remains node-specific and is already available through `proxyctl check`.
 - [ ] Preserve explicit `--core` selection and current behavior when no preference exists.
 - [ ] If appropriate, add a persisted preferred-core setting with validation against installed cores.
 - [ ] Make list/show/status output clear about installed, selected, preferred, and compatible cores.
@@ -159,6 +160,8 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 
 ## Progress log
 
+| 2026-12-16 | Phase 3 | Maintainer reports all Phase 3 acceptance checks passed; phase accepted and Phase 4 read-only selection/activation audit completed | — | Formatting, all-target/all-feature tests, strict Clippy, release binary build, and `git diff --check` reported passed by maintainer; Phase 4 findings are documented above |
+
 | Date | Phase | Change | Commit | Verification |
 |---|---|---|---|---|
 | 2026-12-16 | Audit | Read-only review of the existing core architecture; no source changes | — | Static GitHub source review only; no tests run |
@@ -179,4 +182,4 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 
 ## Current next action
 
-The Phase 2 lifecycle baseline for the currently supported three cores has passed source review and local verification. New-core catalog entries remain intentionally pending candidate selection and a candidate-specific asset/install audit. The compatibility diagnostic and per-node reporting reviews are complete for the current three adapters; the sanitized status matrix passes. The existing adapter suite already contains protocol and feature-specific fixtures for unsupported transports, Hysteria2, Shadowsocks plugins, VLESS encryption, and malformed/repeated options. Current CLI activation remains explicit and has no automatic compatibility-based core switch. Phase 3 is ready for its full local acceptance checks. Do not add a runtime core or begin UI work during this phase.
+The Phase 2 lifecycle baseline for the currently supported three cores has passed source review and local verification. New-core catalog entries remain intentionally pending candidate selection and a candidate-specific asset/install audit. The compatibility diagnostic and per-node reporting reviews are complete for the current three adapters; the sanitized status matrix passes, and the maintainer reports all Phase 3 acceptance checks passed. Phase 3 is accepted. The Phase 4 read-only audit confirms `proxyctl use` requires `--core`, activation validates the chosen core against the selected node, `proxyctl cores` reports installation/version state, and `proxyctl status` reports the active core. There is no persisted core preference or implicit switching. Before implementation, agree on the preference storage and CLI behavior; avoid reusing the listener's `config.json` without addressing its current whole-file reset semantics.
