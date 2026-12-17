@@ -324,7 +324,7 @@ mod tests {
     fn staged_path_is_available_inside_the_serialized_replacement_hook() {
         let directory = tempfile::tempdir().expect("temporary directory");
         let destination = directory.path().join("managed-core");
-        let bytes = b"#!/bin/sh\\nprintf 'custom core\\\\n'\\n";
+        let bytes = b"#!/bin/sh\nprintf 'custom core\\n'\n";
         replace_executable_with_staged_validator_and_hook(
             &destination,
             bytes,
@@ -341,6 +341,11 @@ mod tests {
         )
         .expect("custom validated executable should install");
         assert_eq!(fs::read(&destination).unwrap(), bytes);
+        let output = Command::new(&destination)
+            .output()
+            .expect("installed custom executable should run");
+        assert!(output.status.success());
+        assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "custom core");
     }
 
     #[cfg(unix)]
