@@ -54,8 +54,8 @@ fn adapters_map_grpc_service_names_with_core_specific_requirements() {
                 document["proxies"][0]["network"].as_str(),
                 document["proxies"][0]["grpc-opts"]["grpc-service-name"].as_str(),
             ),
-                    _ => unreachable!("test only exercises the explicitly listed core variants"),
-};
+            _ => unreachable!("test only exercises the explicitly listed core variants"),
+        };
         assert_eq!(network, Some("grpc"), "{core}");
         assert_eq!(service_name, Some("proxy.Service"), "{core}");
     }
@@ -101,8 +101,8 @@ fn adapters_map_http2_transport_and_host_lists() {
                 &document["proxies"][0]["h2-opts"]["host"],
                 document["proxies"][0]["h2-opts"]["path"].as_str(),
             ),
-                    _ => unreachable!("test only exercises the explicitly listed core variants"),
-};
+            _ => unreachable!("test only exercises the explicitly listed core variants"),
+        };
         assert_eq!(
             network,
             Some(if core == CoreId::SingBox {
@@ -171,8 +171,8 @@ fn adapters_map_http_upgrade_without_conflating_host_and_sni() {
                 document["proxies"][0]["ws-opts"]["path"].as_str(),
                 document["proxies"][0]["servername"].as_str(),
             ),
-                    _ => unreachable!("test only exercises the explicitly listed core variants"),
-};
+            _ => unreachable!("test only exercises the explicitly listed core variants"),
+        };
         assert_eq!(transport, Some("httpupgrade"), "{core}");
         assert_eq!(host, Some("upgrade.example"), "{core}");
         assert_eq!(path, Some("/upgrade"), "{core}");
@@ -401,8 +401,8 @@ fn adapters_map_websocket_transport_and_keep_host_separate_from_sni() {
                 document["proxies"][0]["ws-opts"]["headers"]["Host"].as_str(),
                 document["proxies"][0]["servername"].as_str(),
             ),
-                    _ => unreachable!("test only exercises the explicitly listed core variants"),
-};
+            _ => unreachable!("test only exercises the explicitly listed core variants"),
+        };
         assert_eq!(network, Some("ws"));
         assert_eq!(path, Some("/socket"), "{core}");
         assert_eq!(host, Some("cdn.example"), "{core}");
@@ -703,8 +703,8 @@ fn http_transport_alias_normalizes_to_http2_for_vless_and_vmess() {
                     document["proxies"][0]["h2-opts"]["path"].as_str(),
                 ),
                 CoreId::Xray => unreachable!(),
-                            _ => unreachable!("test only exercises the explicitly listed core variants"),
-};
+                _ => unreachable!("test only exercises the explicitly listed core variants"),
+            };
             assert_eq!(
                 transport,
                 Some(if core == CoreId::SingBox {
