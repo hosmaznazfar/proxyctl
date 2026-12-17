@@ -899,6 +899,8 @@ dependencies = [
 [[package]]
 name = "proxy-import"
 version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9f4ccce63982a5f8eb1763d590f00dbaf2231465dc228b9beecb6e3d380f9a47"
 dependencies = [
  "proxy-import-api",
  "proxy-import-core",
@@ -915,6 +917,8 @@ dependencies = [
 [[package]]
 name = "proxy-import-api"
 version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "174a1810abcea1986305b3667b314c9cd93eb56bed4ce77e37ea9c4a58cc2d3c"
 dependencies = [
  "proxy-import-model",
  "proxy-import-report",
@@ -924,6 +928,8 @@ dependencies = [
 [[package]]
 name = "proxy-import-core"
 version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a1b9764ee67d076df6f2ed7c20be7c7d6607b3073564b9dec520ac047b6c5077"
 dependencies = [
  "base64",
  "proxy-import-api",
@@ -933,6 +939,8 @@ dependencies = [
 [[package]]
 name = "proxy-import-mihomo"
 version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c971ce07529950af1db0ce44f2040749056e38bb386f7bdabd21cb9e654fab76"
 dependencies = [
  "proxy-import-api",
  "proxy-import-model",
@@ -944,6 +952,8 @@ dependencies = [
 [[package]]
 name = "proxy-import-mobile-cleartext"
 version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1ed257eeb27279842421b30d06b89246e4c16708a8232b50c75fe350ea8474a8"
 dependencies = [
  "base64",
  "percent-encoding",
@@ -961,6 +971,8 @@ dependencies = [
 [[package]]
 name = "proxy-import-mobile-decryptors"
 version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5943635c64bf7ed5f5a5cde57eb5657960297c355252eee66b9f30a02e7787c9"
 dependencies = [
  "aes 0.8.4",
  "aes 0.9.4",
@@ -984,6 +996,8 @@ dependencies = [
 [[package]]
 name = "proxy-import-model"
 version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2780140f75f3279da830a308fae6d9d02807cc3900cf656589f74bfa6648e2c2"
 dependencies = [
  "serde",
  "serde_json",
@@ -993,6 +1007,8 @@ dependencies = [
 [[package]]
 name = "proxy-import-openvpn"
 version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d991316e317ca9e468caf06bea841171074e4507c3b2b2c315ce43dae219e7b7"
 dependencies = [
  "proxy-import-api",
  "proxy-import-model",
@@ -1003,6 +1019,8 @@ dependencies = [
 [[package]]
 name = "proxy-import-report"
 version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7fb2b3b6160f9e9286b9b1c183f2cd939020e83684dc56d0a9b93caa5ca937de"
 dependencies = [
  "proxy-import-model",
  "serde",
@@ -1012,6 +1030,8 @@ dependencies = [
 [[package]]
 name = "proxy-import-share-link"
 version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "53def300b571d19c080415b82538b712c7cdb65c6c2f3ecd4c26c47830c123fd"
 dependencies = [
  "base64",
  "percent-encoding",
@@ -1026,6 +1046,8 @@ dependencies = [
 [[package]]
 name = "proxy-import-structured"
 version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a6ec82b08aa604f699a80cc4cee97a4e738e57691326e7f2787aed14ecd01d45"
 dependencies = [
  "proxy-import-api",
  "proxy-import-model",
@@ -1036,6 +1058,8 @@ dependencies = [
 [[package]]
 name = "proxy-import-wireguard"
 version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a26a0200e16ffac9cdb585ddd29806f5612b8bb68678244be99cc680b4762fa7"
 dependencies = [
  "proxy-import-api",
  "proxy-import-model",
