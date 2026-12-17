@@ -492,8 +492,21 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
             tun_probe_status,
             tun_family,
         } => {
-            let core = parse_core(Some(&core))?
-                .ok_or_else(|| anyhow::anyhow!("--core is required for activation"))?;
+            let core = match core.as_deref() {
+                Some(explicit) => parse_core(Some(explicit))?
+                    .ok_or_else(|| anyhow::anyhow!("--core must name a supported core"))?,
+                None => {
+                    let preferred = crate::services::core_preference::preferred_core()?
+                        .ok_or_else(|| anyhow::anyhow!(
+                            "no preferred core is configured; pass --core or set one with 'proxyctl config core <core>'"
+                        ))?;
+                    anyhow::ensure!(
+                        crate::cores::core_binary_path(preferred)?.is_file(),
+                        "preferred core '{preferred}' is no longer installed; run 'proxyctl setup --core {preferred}', choose another with 'proxyctl config core <core>', or clear it with 'proxyctl config reset core'"
+                    );
+                    preferred
+                }
+            };
             let database_path = default_database_path()?;
             let selected = nodes::resolve_node_selection(
                 &database_path,
