@@ -37,10 +37,10 @@ impl CoreId {
         }
     }
 
-    pub const fn version_argument(self) -> &'static str {
+    pub const fn version_argument(self) -> Option<&'static str> {
         match self {
-            Self::SingBox | Self::Xray => "version",
-            Self::Mihomo => "-v",
+            Self::SingBox | Self::Xray => Some("version"),
+            Self::Mihomo => Some("-v"),
         }
     }
 }
