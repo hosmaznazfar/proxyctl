@@ -1,12 +1,12 @@
 # Proxyctl implementation and remaining work
 
-**Status reviewed:** 2026-12-16
+**Status reviewed:** 2026-12-17
 
 ## Current approved workstream: multi-core expansion
 
 The next backend workstream is the incremental expansion of the existing core architecture to additional Rust-based runtimes, beginning with a focused extensibility phase and then evaluating Concord. The separate `proxyctl-ui` application is deferred until the core/backend phases and their validation are complete.
 
-See [Core Expansion Plan](CORE_EXPANSION_PLAN.md) for the approved architecture decisions, phase sequence, acceptance criteria, safety invariants, and per-commit progress log. Keep importer parsing core-neutral; do not migrate the current local importer dependency to published crates until the maintainer explicitly approves it after publication is complete.
+See [Core Expansion Plan](CORE_EXPANSION_PLAN.md) for the approved architecture decisions, phase sequence, acceptance criteria, safety invariants, and per-commit progress log. Importer parsing remains core-neutral. The 1.0.0 importer crates have been published, and Proxyctl's manifest now consumes `proxy-import` and its direct share-link test dependency from crates.io; local lockfile regeneration and verification are the remaining migration steps.
 
 This document is the current status summary. Historical design notes remain in the architecture, import, benchmark and TUN documents; when historical notes conflict with the current source, this page and the current implementation status take precedence.
 
