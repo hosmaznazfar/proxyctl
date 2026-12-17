@@ -65,7 +65,7 @@ pub fn install_or_update(
 
 pub fn current_version(core: CoreId, path: &std::path::Path) -> anyhow::Result<String> {
     let Some(version_argument) = core.version_argument() else {
-        return crate::cores::install_record::installed_version_at(core, path);
+        return crate::cores::install_record::installed_version_at(path);
     };
     let mut command = std::process::Command::new(path);
     command.arg(version_argument);
