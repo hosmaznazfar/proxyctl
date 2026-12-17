@@ -335,3 +335,5 @@ The Phase 2 lifecycle baseline for the currently supported three cores has passe
 | 2026-12-17 | Phase 5 | Scoped five importer end-to-end fixture matches to their explicit legacy-core loops so adding Concord does not imply it shares Sing-box/Xray/Mihomo output schemas | `5585219a` | Local all-target check exposed the remaining exhaustive matches; compile verification pending |
 
 | 2026-12-17 | Phase 5 | Replaced the malformed VMess URI test fixture with a valid Trojan share link when asserting Concord rejects non-VLESS protocols; the prior fixture failed during parsing before reaching the adapter | `10f70f68` | Focused Concord test pending |
+
+| 2026-12-17 | Phase 5 | Maintainer confirmed `cargo check --all-targets --all-features`, Concord adapter tests, importer end-to-end tests, formatting, and `git diff --check` all passed after the exhaustive-match and invalid-fixture fixes | `5585219a`, `10f70f68`, `e6420062` | Compile/focused-test checkpoint accepted; actual Concord release installation, native profile validation, and loopback runtime smoke test remain open |
