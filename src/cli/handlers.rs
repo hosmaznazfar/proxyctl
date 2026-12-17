@@ -30,41 +30,6 @@ fn select_use_core(
     }
 }
 
-#[cfg(test)]
-mod core_selection_tests {
-    use super::select_use_core;
-    use crate::cores::CoreId;
-
-    #[test]
-    fn explicit_core_overrides_preference_without_mutating_it() {
-        let saved_preference = Some(CoreId::Mihomo);
-        assert_eq!(
-            select_use_core(Some("xray"), saved_preference).unwrap(),
-            (CoreId::Xray, false)
-        );
-        assert_eq!(saved_preference, Some(CoreId::Mihomo));
-    }
-
-    #[test]
-    fn preferred_core_is_used_when_no_explicit_core_is_given() {
-        assert_eq!(
-            select_use_core(None, Some(CoreId::SingBox)).unwrap(),
-            (CoreId::SingBox, true)
-        );
-    }
-
-    #[test]
-    fn missing_preference_requires_explicit_core_or_configuration() {
-        let error = select_use_core(None, None).unwrap_err().to_string();
-        assert!(error.contains("no preferred core is configured"));
-        assert!(error.contains("proxyctl config core <core>"));
-    }
-
-    #[test]
-    fn invalid_explicit_core_is_rejected_even_when_preference_exists() {
-        assert!(select_use_core(Some("unknown"), Some(CoreId::Mihomo)).is_err());
-    }
-}
 
 /// Write the one-shot acknowledgement, then close stdout so a future detached supervisor can
 /// keep monitoring without keeping the front end's acknowledgement pipe open.
@@ -1353,3 +1318,40 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod core_selection_tests {
+    use super::select_use_core;
+    use crate::cores::CoreId;
+
+    #[test]
+    fn explicit_core_overrides_preference_without_mutating_it() {
+        let saved_preference = Some(CoreId::Mihomo);
+        assert_eq!(
+            select_use_core(Some("xray"), saved_preference).unwrap(),
+            (CoreId::Xray, false)
+        );
+        assert_eq!(saved_preference, Some(CoreId::Mihomo));
+    }
+
+    #[test]
+    fn preferred_core_is_used_when_no_explicit_core_is_given() {
+        assert_eq!(
+            select_use_core(None, Some(CoreId::SingBox)).unwrap(),
+            (CoreId::SingBox, true)
+        );
+    }
+
+    #[test]
+    fn missing_preference_requires_explicit_core_or_configuration() {
+        let error = select_use_core(None, None).unwrap_err().to_string();
+        assert!(error.contains("no preferred core is configured"));
+        assert!(error.contains("proxyctl config core <core>"));
+    }
+
+    #[test]
+    fn invalid_explicit_core_is_rejected_even_when_preference_exists() {
+        assert!(select_use_core(Some("unknown"), Some(CoreId::Mihomo)).is_err());
+    }
+}
+
