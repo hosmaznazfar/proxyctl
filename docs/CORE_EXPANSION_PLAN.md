@@ -1,7 +1,7 @@
 # Multi-core expansion plan
 
 **Status:** Phase 4 in progress  
-**Last reviewed:** 2026-12-16  
+**Last reviewed:** 2026-12-17  
 **Scope:** Proxyctl CLI/backend only. The separate `proxyctl-ui` application is deferred until the core expansion and its validation are complete.
 
 This plan records the agreed implementation sequence after the read-only core architecture audit. The existing static adapter architecture is retained; this is a targeted extension, not a rewrite or a dynamic plugin system.
@@ -91,7 +91,7 @@ Implementation sequence:
 
 - [x] Review current CLI selection and activation flow before changing it: `proxyctl use` currently requires explicit `--core`; activation receives a concrete `CoreId`, checks node compatibility, and does not resolve or change preferences. `proxyctl cores` reports installed versions; `proxyctl status` reports the active session core. Compatibility remains node-specific and is already available through `proxyctl check`.
 - [ ] Preserve explicit `--core` selection and current behavior when no preference exists.
-- [ ] If appropriate, add a persisted preferred-core setting with validation against installed cores.
+- [x] Add a separate private `preferred-core.json` preference store, independent of listener settings; validate the selected core against its installed executable before saving, write atomically with restrictive permissions, and fail closed on malformed or unknown values. Focused storage tests pass.
 - [ ] Make list/show/status output clear about installed, selected, preferred, and compatible cores.
 - [ ] Never silently change the preferred or active core because another core scores better.
 
@@ -179,7 +179,8 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 | 2026-12-16 | Phase 3 | Redacted user-controlled option names from unknown/repeated-option diagnostics and added regression coverage proving option names and values are not echoed | `2a4f2fcc`, `595dfcf2`, `64878d0b`, `b63886da` | Focused regression test passed; unused binding removed |
 | 2026-12-16 | Phase 3 | Added a sanitized three-adapter compatibility matrix; reviewed remaining compatibility diagnostics and `proxyctl check` output paths, finding no further actionable reporting or raw-option leakage issue | `1238efdd`, `e40e5dea` | Maintainer reports focused matrix test passed; static source review only for the reporting/diagnostic follow-up |
 | 2026-12-16 | Phase 3 | Completed the current-core capability-fixture and selection-safety review; existing tests cover protocol/feature-specific support boundaries, and current activation has no implicit compatibility-based core switching | `99d3aa94` | Static source review; full Phase 3 acceptance checks pending |
+| 2026-12-17 | Phase 4 | Added a separate, private preferred-core store with installed-core validation, atomic writes, restrictive permissions, fail-closed parsing, and focused round-trip/reset/corruption tests | `a29c2b85`, `0afd34c5`, `d3b77c6` | Maintainer reports `cargo test --lib core_preference -- --nocapture`: 2 passed; `cargo fmt --all` completed and formatting change committed |
 
 ## Current next action
 
-The Phase 2 lifecycle baseline for the currently supported three cores has passed source review and local verification. New-core catalog entries remain intentionally pending candidate selection and a candidate-specific asset/install audit. The compatibility diagnostic and per-node reporting reviews are complete for the current three adapters; the sanitized status matrix passes, and the maintainer reports all Phase 3 acceptance checks passed. Phase 3 is accepted. The Phase 4 read-only audit confirms `proxyctl use` requires `--core`, activation validates the chosen core against the selected node, `proxyctl cores` reports installation/version state, and `proxyctl status` reports the active core. There is no persisted core preference or implicit switching. Before implementation, agree on the preference storage and CLI behavior; avoid reusing the listener's `config.json` without addressing its current whole-file reset semantics.
+The Phase 2 lifecycle baseline for the currently supported three cores has passed source review and local verification. New-core catalog entries remain intentionally pending candidate selection and a candidate-specific asset/install audit. The compatibility diagnostic and per-node reporting reviews are complete for the current three adapters; the sanitized status matrix passes, and the maintainer reports all Phase 3 acceptance checks passed. Phase 3 is accepted. The Phase 4 read-only audit confirms `proxyctl use` requires `--core`, activation validates the chosen core against the selected node, `proxyctl cores` reports installation/version state, and `proxyctl status` reports the active core. There is no persisted core preference or implicit switching. The preference storage is implemented and its focused tests pass. Next, integrate the preference into the CLI in small steps: expose `config core` show/set and `config reset core`, then resolve `proxyctl use` so explicit `--core` overrides the preference, a saved unavailable core fails without fallback, and no preference preserves the existing explicit-selection requirement. Keep the listener settings file and reset semantics independent.
