@@ -662,6 +662,7 @@ pub fn activate_tun_core(
     let interface_name = match core {
         CoreId::Xray => crate::cores::adapters::XRAY_TUN_INTERFACE_NAME,
         CoreId::SingBox | CoreId::Mihomo => "tun-proxyctl",
+        CoreId::Concord => anyhow::bail!("Concord does not support TUN activation"),
     };
     let request = crate::tun::activation_orchestrator::ActivationRequest {
         activation_id,
@@ -706,6 +707,7 @@ pub fn activate_tun_core(
                 Duration::from_secs(10),
                 64 * 1024,
             ),
+        CoreId::Concord => anyhow::bail!("Concord does not support TUN activation"),
     }
     .with_context(|| {
         format!("{core} TUN activation failed its broker transaction or end-to-end readiness gate")
