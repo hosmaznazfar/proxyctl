@@ -357,7 +357,7 @@ mod tests {
         let directory = tempfile::tempdir().expect("temporary directory");
         let destination = directory.path().join("concord");
         let record = directory.path().join("installed-release.json");
-        let bytes = b"#!/bin/sh\\nprintf 'concord test build\\\\n'\\n";
+        let bytes = b"concord test executable bytes";
 
         replace_executable_with_staged_validator_and_hook(
             &destination,
