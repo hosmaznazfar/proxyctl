@@ -103,23 +103,32 @@ pub fn latest_release_optional(
 }
 
 fn select_release(releases: Vec<Release>, channel: ReleaseChannel) -> Option<Release> {
-    releases
-        .into_iter()
-        .filter(|release| match channel {
+    let mut selected: Option<(Version, Release)> = None;
+    // GitHub returns releases newest-first. SemVer deliberately ignores build metadata
+    // for precedence, so retain the first release when two tags differ only by build metadata.
+    for release in releases {
+        let eligible = match channel {
             ReleaseChannel::Stable => release.stable(),
             ReleaseChannel::Prerelease => !release.draft,
-        })
-        .filter_map(|release| {
-            let version = release
-                .tag_name
-                .strip_prefix('v')
-                .unwrap_or(&release.tag_name);
-            Version::parse(version)
-                .ok()
-                .map(|version| (version, release))
-        })
-        .max_by(|left, right| left.0.cmp(&right.0))
-        .map(|(_, release)| release)
+        };
+        if !eligible {
+            continue;
+        }
+        let version = release
+            .tag_name
+            .strip_prefix('v')
+            .unwrap_or(&release.tag_name);
+        let Ok(version) = Version::parse(version) else {
+            continue;
+        };
+        if selected
+            .as_ref()
+            .is_none_or(|(best, _)| version > *best)
+        {
+            selected = Some((version, release));
+        }
+    }
+    selected.map(|(_, release)| release)
 }
 
 #[cfg(test)]
@@ -166,6 +175,19 @@ mod tests {
         )
         .unwrap();
         assert_eq!(selected.tag_name, "v1.15.0-alpha.13");
+    }
+
+    #[test]
+    fn equal_semver_builds_keep_the_newest_release_api_entry() {
+        let selected = select_release(
+            vec![
+                release("v0.1.0+3", false, false),
+                release("v0.1.0+2", false, false),
+            ],
+            ReleaseChannel::Stable,
+        )
+        .unwrap();
+        assert_eq!(selected.tag_name, "v0.1.0+3");
     }
 
     #[test]
