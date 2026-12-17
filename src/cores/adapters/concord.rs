@@ -129,7 +129,7 @@ impl ConcordAdapter {
             "allow-lan": false,
             "bind-address": "127.0.0.1",
             "mode": "rule",
-            "log-level": "silent",
+            "log-level": "warning",
             "proxies": proxies,
             "proxy-groups": [{
                 "name": group_name,
