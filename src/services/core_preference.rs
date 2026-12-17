@@ -36,11 +36,7 @@ pub fn set_preferred_core(core: CoreId) -> anyhow::Result<()> {
     set_preferred_core_at_path(&preference_path()?, core, &executable)
 }
 
-fn set_preferred_core_at_path(
-    path: &Path,
-    core: CoreId,
-    executable: &Path,
-) -> anyhow::Result<()> {
+fn set_preferred_core_at_path(path: &Path, core: CoreId, executable: &Path) -> anyhow::Result<()> {
     ensure!(
         executable.is_file(),
         "{core} is not installed by Proxyctl; run 'proxyctl setup --core {core}' first"
@@ -159,8 +155,18 @@ mod tests {
         let path = directory.path().join("private").join(PREFERENCE_FILE);
         save_to_path(&path, CoreId::Xray).unwrap();
 
-        assert_eq!(fs::metadata(path.parent().unwrap()).unwrap().permissions().mode() & 0o777, 0o700);
-        assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(
+            fs::metadata(path.parent().unwrap())
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o700
+        );
+        assert_eq!(
+            fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
     }
 
     #[test]
