@@ -424,7 +424,7 @@ mod tests {
     use clap::Parser;
 
     #[test]
-    fn preferred_core_config_commands_accept_show_set_and_reset() {
+    fn config_core_commands_accept_show_set_and_reset() {
         assert!(Cli::try_parse_from(["proxyctl", "config", "core"]).is_ok());
         for core in CoreId::ALL {
             assert!(
@@ -433,7 +433,9 @@ mod tests {
             );
         }
         assert!(Cli::try_parse_from(["proxyctl", "config", "core", "unknown"]).is_err());
+        assert!(Cli::try_parse_from(["proxyctl", "config", "core", "xray", "mihomo"]).is_err());
         assert!(Cli::try_parse_from(["proxyctl", "config", "reset", "core"]).is_ok());
+        assert!(Cli::try_parse_from(["proxyctl", "config", "reset", "unknown"]).is_err());
     }
 
     #[test]
