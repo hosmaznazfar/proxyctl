@@ -1,7 +1,7 @@
 //! Conservative adapter for Concord's Clash-profile subset.
 use std::{ffi::OsString, path::Path, process::Command};
 
-use anyhow::{ensure, Context};
+use anyhow::ensure;
 use serde_json::{Value, json};
 
 use crate::{
@@ -257,7 +257,7 @@ mod tests {
         .unwrap();
         assert!(ConcordAdapter.compatibility(&node).is_supported());
         assert_eq!(ConcordAdapter.tun_attachment_mode(), TunAttachmentMode::Unsupported);
-        assert!(ConcordAdapter.activation_args(Path::new("profile.json"))[0] == "run");
+        assert_eq!(ConcordAdapter.activation_args(Path::new("profile.json"))[0].to_str().unwrap(), "run");
         let unsupported = parse_proxy_url(
             "vmess://11111111-1111-4111-8111-111111111111@example.com:443",
         )
