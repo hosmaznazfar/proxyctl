@@ -23,13 +23,19 @@ struct InstallRecord {
 
 /// Record the exact release identity for an already staged/installed executable.
 pub fn save(core: CoreId, version: &str, executable: &Path) -> anyhow::Result<()> {
-    Version::parse(version).context("managed core release record has an invalid SemVer version")?;
     let directory = core_install_directory(core)?;
-    save_to_path(
-        &directory.join(RECORD_FILE),
-        version,
-        &hash_file(executable)?,
-    )
+    save_at(&directory.join(RECORD_FILE), version, executable)
+}
+
+/// Save a digest-backed record at an explicit path. Kept crate-private so lifecycle tests can
+/// prove the record and executable are committed as one replacement operation.
+pub(crate) fn save_at(
+    record_path: &Path,
+    version: &str,
+    executable: &Path,
+) -> anyhow::Result<()> {
+    Version::parse(version).context("managed core release record has an invalid SemVer version")?;
+    save_to_path(record_path, version, &hash_file(executable)?)
 }
 
 /// Return the recorded version only when the installed executable still matches its digest.
