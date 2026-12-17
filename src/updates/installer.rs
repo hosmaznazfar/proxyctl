@@ -65,6 +65,23 @@ pub fn replace_executable_with_validator_and_hook(
     validate_staged: impl FnOnce(&Path) -> anyhow::Result<()>,
     before_replace: impl FnOnce(&mut dyn FnMut() -> anyhow::Result<()>) -> anyhow::Result<()>,
 ) -> anyhow::Result<()> {
+    replace_executable_with_staged_validator_and_hook(
+        destination,
+        bytes,
+        validate_staged,
+        |_staged, replace| before_replace(replace),
+    )
+}
+
+/// Like `replace_executable_with_validator_and_hook`, but also exposes the validated staged
+/// path to the lifecycle hook. Callers can commit metadata for the exact staged bytes inside the
+/// same serialized replacement boundary, immediately before invoking the atomic rename closure.
+pub fn replace_executable_with_staged_validator_and_hook(
+    destination: &Path,
+    bytes: &[u8],
+    validate_staged: impl FnOnce(&Path) -> anyhow::Result<()>,
+    before_replace: impl FnOnce(&Path, &mut dyn FnMut() -> anyhow::Result<()>) -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
     let parent = destination
         .parent()
         .context("executable destination has no parent")?;
@@ -105,7 +122,8 @@ pub fn replace_executable_with_validator_and_hook(
                 committed = true;
                 Ok(())
             };
-            before_replace(&mut replace).context("pre-replacement lifecycle action failed")?;
+            before_replace(&staged, &mut replace)
+                .context("pre-replacement lifecycle action failed")?;
         }
         ensure!(
             committed,
@@ -299,6 +317,30 @@ mod tests {
             String::from_utf8_lossy(&output.stdout).trim(),
             "core version 1.2.3"
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn staged_path_is_available_inside_the_serialized_replacement_hook() {
+        let directory = tempfile::tempdir().expect("temporary directory");
+        let destination = directory.path().join("managed-core");
+        let bytes = b"#!/bin/sh\\nprintf 'custom core\\\\n'\\n";
+        replace_executable_with_staged_validator_and_hook(
+            &destination,
+            bytes,
+            |staged| {
+                assert!(staged.is_file());
+                assert_eq!(fs::read(staged).unwrap(), bytes);
+                Ok(())
+            },
+            |staged, replace| {
+                assert!(staged.is_file());
+                assert_ne!(staged, destination);
+                replace()
+            },
+        )
+        .expect("custom validated executable should install");
+        assert_eq!(fs::read(&destination).unwrap(), bytes);
     }
 
     #[cfg(unix)]
