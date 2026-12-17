@@ -12,7 +12,7 @@ use crate::{
 use super::{
     BenchmarkTarget, CoreAdapter, TunAttachmentMode, json_config, summarize_validation_failure,
     shared::{
-        Compatibility, CoreCapabilities, GeneratedConfig, option_string, tls_options,
+        Compatibility, CoreCapabilities, GeneratedConfig, tls_options,
         validate_for_core,
     },
 };
