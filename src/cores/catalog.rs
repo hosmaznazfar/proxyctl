@@ -75,6 +75,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn concord_catalog_entry_uses_its_managed_binary_and_recorded_version_strategy() {
+        assert!(CoreId::ALL.contains(&CoreId::Concord));
+        assert_eq!(CoreId::Concord.executable_name(), "concord");
+        assert_eq!(
+            CoreId::Concord.release_api(),
+            "https://api.github.com/repos/concord-net/concord/releases?per_page=10"
+        );
+        assert_eq!(CoreId::Concord.version_argument(), None);
+    }
+
+    #[test]
     fn parses_core_names_without_case_sensitivity() {
         assert_eq!("sing-box".parse::<CoreId>().unwrap(), CoreId::SingBox);
         assert_eq!("XRAY".parse::<CoreId>().unwrap(), CoreId::Xray);
