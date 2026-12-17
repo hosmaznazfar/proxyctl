@@ -10,7 +10,7 @@ use semver::Version;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::cores::{CoreId, core_binary_path, core_install_directory};
+use crate::cores::{CoreId, core_install_directory};
 
 const RECORD_FILE: &str = "installed-release.json";
 
@@ -33,12 +33,8 @@ pub fn save(core: CoreId, version: &str, executable: &Path) -> anyhow::Result<()
 }
 
 /// Return the recorded version only when the installed executable still matches its digest.
-pub fn installed_version(core: CoreId) -> anyhow::Result<String> {
-    installed_version_at(core, &core_binary_path(core)?)
-}
-
 /// Return the recorded version for an explicit managed executable path.
-pub fn installed_version_at(core: CoreId, executable: &Path) -> anyhow::Result<String> {
+pub fn installed_version_at(executable: &Path) -> anyhow::Result<String> {
     let record_path = executable
         .parent()
         .context("managed core executable has no parent directory")?
