@@ -294,6 +294,34 @@ mod tests {
     }
 
     #[test]
+    fn benchmark_batch_uses_named_loopback_mixed_listeners() {
+        let node = parse_proxy_url(
+            "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls",
+        )
+        .unwrap();
+        let target = BenchmarkTarget {
+            node_id: 7,
+            node: &node,
+            listen_port: 43210,
+            proxy_type: crate::domain::BenchmarkProxyType::Socks5,
+        };
+        let config: Value = serde_json::from_slice(
+            &ConcordAdapter
+                .generate_benchmark_batch_config(&[target])
+                .unwrap()
+                .content,
+        )
+        .unwrap();
+        assert_eq!(config["mixed-port"], 0);
+        assert_eq!(config["allow-lan"], false);
+        assert_eq!(config["listeners"][0]["listen"], "127.0.0.1");
+        assert_eq!(config["listeners"][0]["port"], 43210);
+        assert_eq!(config["listeners"][0]["proxy"], "proxyctl-benchmark-out-7");
+        assert_eq!(config["proxies"][0]["name"], "proxyctl-benchmark-out-7");
+        assert_eq!(config["tun"], Value::Null);
+    }
+
+    #[test]
     fn concord_rejects_unimplemented_websocket_transport_and_maps_insecure_tls_explicitly() {
         let websocket = parse_proxy_url(
             "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=ws&path=%2Fsocket",
