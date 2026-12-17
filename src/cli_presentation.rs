@@ -15,6 +15,30 @@ use crate::{
 use crate::cli_table as table;
 use crate::cli_table::Separator;
 
+pub(super) fn core_inventory_status_line(
+    core: CoreId,
+    version: Option<&str>,
+    preferred: bool,
+) -> String {
+    match (version, preferred) {
+        (Some(version), true) => format!("{core}: installed ({version}; preferred)"),
+        (Some(version), false) => format!("{core}: installed ({version})"),
+        (None, true) => format!("{core}: not installed (saved preference unavailable)"),
+        (None, false) => format!("{core}: not installed"),
+    }
+}
+
+pub(super) fn preferred_core_status_line(
+    preferred: Option<CoreId>,
+    installed: bool,
+) -> String {
+    match preferred {
+        Some(core) if installed => format!("Preferred core: {core} (installed)"),
+        Some(core) => format!("Preferred core: {core} (not installed; no automatic fallback)"),
+        None => "Preferred core: not set.".to_owned(),
+    }
+}
+
 pub(super) fn print_display_config(config: &crate::services::display_config::DisplayConfig) {
     use crate::services::display_config::DisplayProfile;
     println!("Active profile: {}", config.active_profile);
@@ -893,6 +917,34 @@ mod tests {
         domain::{BenchmarkMetric, BenchmarkSampleStatus},
         services::reporting::{FailedTransferDetail, FailureCount, MetricSummary},
     };
+
+    #[test]
+    fn core_inventory_output_distinguishes_preferred_and_unavailable_cores() {
+        assert_eq!(
+            core_inventory_status_line(CoreId::Xray, Some("26.11.9"), true),
+            "xray: installed (26.11.9; preferred)"
+        );
+        assert_eq!(
+            core_inventory_status_line(CoreId::Mihomo, Some("1.19.34"), false),
+            "mihomo: installed (1.19.34)"
+        );
+        assert_eq!(
+            core_inventory_status_line(CoreId::SingBox, None, true),
+            "sing-box: not installed (saved preference unavailable)"
+        );
+        assert_eq!(
+            preferred_core_status_line(None, false),
+            "Preferred core: not set."
+        );
+        assert_eq!(
+            preferred_core_status_line(Some(CoreId::Xray), true),
+            "Preferred core: xray (installed)"
+        );
+        assert_eq!(
+            preferred_core_status_line(Some(CoreId::Xray), false),
+            "Preferred core: xray (not installed; no automatic fallback)"
+        );
+    }
 
     #[test]
     fn report_core_order_groups_each_nodes_history_consistently() {
