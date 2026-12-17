@@ -218,6 +218,7 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 
 | Date | Phase | Change | Commit | Verification |
 |---|---|---|---|---|
+| 2026-12-17 | Phase 5 | Split the completed sanitized unit-fixture work from the still-pending real upstream Concord binary validation and end-to-end install/activation acceptance | `956d4fe1` | Documentation consistency review |
 | 2026-12-17 | Phase 5 | Allowed explicit no-op VLESS TCP defaults (`headerType=none`, `encryption=none`) while retaining shared validation for malformed or unsupported values; added a compatibility fixture | `970ceb32` | Focused adapter test pending |
 | 2026-12-17 | Phase 5 | Reconciled the earlier core-lifecycle checklist with the Phase 5 Concord catalog/installer implementation; the remaining open item is actual install/upgrade/native-validation/version verification on the maintainer's machine | `dfe734ee` | Documentation consistency review |
 | 2026-12-17 | Phase 5 | Documented the exact maintainer acceptance sequence for managed Concord installation/version reporting, native compatibility validation, explicit loopback activation/stop, and the prohibition on TUN/preference changes during the smoke test | `f2ad6667` | Documentation only |
