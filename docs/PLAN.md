@@ -6,7 +6,7 @@
 
 The next backend workstream is the incremental expansion of the existing core architecture to additional Rust-based runtimes, beginning with a focused extensibility phase and then evaluating Concord. The separate `proxyctl-ui` application is deferred until the core/backend phases and their validation are complete.
 
-See [Core Expansion Plan](CORE_EXPANSION_PLAN.md) for the approved architecture decisions, phase sequence, acceptance criteria, safety invariants, and per-commit progress log. Importer parsing remains core-neutral. The 1.0.0 importer crates have been published, and Proxyctl's manifest now consumes `proxy-import` and its direct share-link test dependency from crates.io; local lockfile regeneration and verification are the remaining migration steps.
+See [Core Expansion Plan](CORE_EXPANSION_PLAN.md) for the approved architecture decisions, phase sequence, acceptance criteria, safety invariants, and per-commit progress log. Importer parsing remains core-neutral. The 1.0.0 importer crates have been published, and Proxyctl consumes `proxy-import` and its direct share-link test dependency from crates.io. The migration is complete: all 12 importer crates resolve from the registry, local sibling-repository path dependencies are removed, and the maintainer reports the full local verification suite, including strict Clippy, passed.
 
 This document is the current status summary. Historical design notes remain in the architecture, import, benchmark and TUN documents; when historical notes conflict with the current source, this page and the current implementation status take precedence.
 
