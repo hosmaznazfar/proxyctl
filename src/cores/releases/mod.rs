@@ -4,7 +4,6 @@ mod sing_box;
 mod xray;
 use super::archive::ArchiveFormat;
 use crate::cores::CoreId;
-use anyhow::bail;
 use semver::Version;
 
 pub struct CoreAsset {
