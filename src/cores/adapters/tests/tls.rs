@@ -116,7 +116,8 @@ fn vmess_security_alias_is_cipher_not_tls_security() {
                 assert_eq!(document["proxies"][0]["cipher"], "aes-128-gcm");
                 assert_eq!(document["proxies"][0]["servername"], "tls.example");
             }
-        }
+                    _ => unreachable!("test only exercises the explicitly listed core variants"),
+}
     }
 }
 
@@ -162,7 +163,8 @@ fn vmess_insecure_flag_is_ignored_when_tls_is_disabled() {
                     .is_none()
             ),
             CoreId::Mihomo => assert!(document["proxies"][0].get("tls").is_none()),
-        }
+                    _ => unreachable!("test only exercises the explicitly listed core variants"),
+}
     }
 }
 
@@ -265,7 +267,8 @@ fn adapters_map_repeated_and_comma_separated_alpn_values() {
                 CoreId::SingBox => &document["outbounds"][0]["tls"]["alpn"],
                 CoreId::Xray => &document["outbounds"][0]["streamSettings"]["tlsSettings"]["alpn"],
                 CoreId::Mihomo => &document["proxies"][0]["alpn"],
-            };
+                            _ => unreachable!("test only exercises the explicitly listed core variants"),
+};
             assert_eq!(alpn, &serde_json::json!(["h2", "http/1.1"]), "{core}");
         }
     }
@@ -287,7 +290,8 @@ fn adapters_map_structured_vmess_alpn_arrays() {
             CoreId::SingBox => &document["outbounds"][0]["tls"]["alpn"],
             CoreId::Xray => &document["outbounds"][0]["streamSettings"]["tlsSettings"]["alpn"],
             CoreId::Mihomo => &document["proxies"][0]["alpn"],
-        };
+                    _ => unreachable!("test only exercises the explicitly listed core variants"),
+};
         assert_eq!(alpn, &serde_json::json!(["h2", "http/1.1"]), "{core}");
     }
 }
@@ -306,7 +310,8 @@ fn adapters_map_alpn_for_trojan_and_supported_hysteria2_cores() {
             CoreId::SingBox => &document["outbounds"][0]["tls"]["alpn"],
             CoreId::Xray => &document["outbounds"][0]["streamSettings"]["tlsSettings"]["alpn"],
             CoreId::Mihomo => &document["proxies"][0]["alpn"],
-        };
+                    _ => unreachable!("test only exercises the explicitly listed core variants"),
+};
         assert_eq!(alpn, &serde_json::json!(["h2", "http/1.1"]), "{core}");
     }
 
@@ -317,7 +322,8 @@ fn adapters_map_alpn_for_trojan_and_supported_hysteria2_cores() {
             CoreId::SingBox => &document["outbounds"][0]["tls"]["alpn"],
             CoreId::Mihomo => &document["proxies"][0]["alpn"],
             CoreId::Xray => unreachable!(),
-        };
+                    _ => unreachable!("test only exercises the explicitly listed core variants"),
+};
         assert_eq!(alpn, &serde_json::json!(["h2", "http/1.1"]), "{core}");
     }
     assert!(
@@ -351,7 +357,8 @@ fn adapters_map_tls_client_fingerprints_for_supported_protocols() {
                     &document["outbounds"][0]["streamSettings"]["tlsSettings"]["fingerprint"]
                 }
                 CoreId::Mihomo => &document["proxies"][0]["client-fingerprint"],
-            };
+                            _ => unreachable!("test only exercises the explicitly listed core variants"),
+};
             assert_eq!(fingerprint.as_str(), Some(expected), "{core}");
             if core == CoreId::SingBox {
                 assert!(
