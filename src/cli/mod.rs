@@ -227,7 +227,7 @@ mod tests {
         assert!(Cli::try_parse_from(["proxyctl", "list", "--sort", "unknown"]).is_err());
         assert!(Cli::try_parse_from(["proxyctl", "use", "12", "--core", "xray"]).is_ok());
         assert!(Cli::try_parse_from(["proxyctl", "use", "12", "--core", "xray", "--tun"]).is_ok());
-        assert!(Cli::try_parse_from(["proxyctl", "use", "12"]).is_err());
+        assert!(Cli::try_parse_from(["proxyctl", "use", "12"]).is_ok());
         assert!(Cli::try_parse_from(["proxyctl", "stop"]).is_ok());
     }
 
