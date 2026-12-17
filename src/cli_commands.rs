@@ -248,8 +248,8 @@ pub(super) enum Command {
     Use {
         #[arg(value_name = "NUMBER")]
         id: u64,
-        #[arg(long, value_name = "CORE", value_parser = crate::cores::CoreId::cli_value_parser(), required = true)]
-        core: String,
+        #[arg(long, value_name = "CORE", value_parser = crate::cores::CoreId::cli_value_parser())]
+        core: Option<String>,
         /// Override the persistent shared HTTP/SOCKS5 listener port for this activation only.
         #[arg(long, value_name = "PORT")]
         port: Option<u16>,
