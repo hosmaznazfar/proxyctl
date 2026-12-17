@@ -6,7 +6,7 @@ use crate::{
     cores::{CoreId, archive::extract_binary, core_binary_path, core_install_directory, releases},
     updates::{
         artifact::{download, verify_sha256},
-        installer::replace_executable_with_hook,
+        installer::{replace_executable_with_hook, replace_executable_with_staged_validator_and_hook},
         release::{ReleaseChannel, latest_release},
     },
 };
@@ -48,22 +48,64 @@ pub fn install_or_update(
     verify_sha256(&archive, digest).context("upstream archive failed SHA-256 verification")?;
     let binary = extract_binary(&archive, spec.format, core.executable_name())?;
     let destination = core_install_directory(core)?.join(core.executable_name());
-    let version_argument = core
-        .version_argument()
-        .context("this core requires a core-specific staged validation strategy")?;
-    replace_executable_with_hook(
-        &destination,
-        &binary,
-        version,
-        version_argument,
-        before_replace,
-    )
-    .with_context(|| format!("could not install verified {core} executable"))?;
+    if let Some(version_argument) = core.version_argument() {
+        replace_executable_with_hook(
+            &destination,
+            &binary,
+            version,
+            version_argument,
+            before_replace,
+        )
+        .with_context(|| format!("could not install verified {core} executable"))?;
+    } else {
+        ensure!(
+            core == CoreId::Concord,
+            "this core has no registered staged validation strategy"
+        );
+        replace_executable_with_staged_validator_and_hook(
+            &destination,
+            &binary,
+            validate_concord_staged_profile,
+            |staged, replace| {
+                let mut commit = || {
+                    crate::cores::install_record::save(core, version, staged)?;
+                    replace()
+                };
+                before_replace(&mut commit)
+            },
+        )
+        .with_context(|| format!("could not install verified {core} executable"))?;
+    }
     println!("{core}: installed version {version}.");
     Ok(())
 }
 
-pub fn current_version(core: CoreId, path: &std::path::Path) -> anyhow::Result<String> {
+fn validate_concord_staged_profile(executable: &std::path::Path) -> anyhow::Result<()> {
+    use std::{fs, process::Command, time::Duration};
+
+    const MINIMAL_PROFILE: &str = "mixed-port: 0\\nallow-lan: false\\nbind-address: 127.0.0.1\\nlog-level: warning\\n";
+
+    let directory = tempfile::tempdir().context("could not create private Concord validation directory")?;
+    let profile = directory.path().join("profile.yaml");
+    fs::write(&profile, MINIMAL_PROFILE)
+        .context("could not write private Concord validation profile")?;
+
+    let mut command = Command::new(executable);
+    command.arg("-t").arg("-c").arg(&profile);
+    let output = crate::process::run_bounded_command(
+        command,
+        "could not run staged Concord profile validation",
+        Duration::from_secs(15),
+    )?;
+    ensure!(
+        output.status.success(),
+        "staged Concord executable rejected the minimal profile (exit status {:?}; native diagnostics withheld)",
+        output.status.code()
+    );
+    Ok(())
+}
+
+pub fn current_version(core: CoreId, path: &std::path::Path) -> anyhow::Result<String> {pub fn current_version(core: CoreId, path: &std::path::Path) -> anyhow::Result<String> {
     let Some(version_argument) = core.version_argument() else {
         return crate::cores::install_record::installed_version_at(path);
     };
