@@ -622,12 +622,11 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
                     ),
                 },
                 Some(ConfigAction::Core { core }) => {
-                    let preferences = crate::services::core_preference::preferred_core;
                     if let Some(core) = core {
                         let core = core.parse::<crate::cores::CoreId>()?;
                         crate::services::core_preference::set_preferred_core(core)?;
                         println!("Saved preferred core: {core}");
-                    } else if let Some(core) = preferences()? {
+                    } else if let Some(core) = crate::services::core_preference::preferred_core()? {
                         println!("Preferred core: {core}");
                     } else {
                         println!("Preferred core: not set.");
