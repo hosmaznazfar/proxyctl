@@ -123,7 +123,7 @@ fn select_release(releases: Vec<Release>, channel: ReleaseChannel) -> Option<Rel
         };
         if selected
             .as_ref()
-            .is_none_or(|(best, _)| version > *best)
+            .is_none_or(|(best, _)| version.cmp(best).is_gt())
         {
             selected = Some((version, release));
         }
