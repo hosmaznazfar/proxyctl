@@ -244,7 +244,7 @@ fn generate_benchmark_runtime_config(
 
 fn append_core_arguments(core: CoreId, command: &mut Command, config: &Path) {
     match core {
-        CoreId::SingBox | CoreId::Xray => {
+        CoreId::SingBox | CoreId::Xray | CoreId::Concord => {
             command.arg("run").arg("-c").arg(config);
         }
         CoreId::Mihomo => {
@@ -670,9 +670,11 @@ exec sleep 30
         let mut sing_box = Command::new("sing-box");
         let mut xray = Command::new("xray");
         let mut mihomo = Command::new("mihomo");
+        let mut concord = Command::new("concord");
         append_core_arguments(CoreId::SingBox, &mut sing_box, config);
         append_core_arguments(CoreId::Xray, &mut xray, config);
         append_core_arguments(CoreId::Mihomo, &mut mihomo, config);
+        append_core_arguments(CoreId::Concord, &mut concord, config);
         let sing_box_args = sing_box
             .get_args()
             .map(|arg| arg.to_string_lossy().into_owned())
@@ -682,6 +684,10 @@ exec sleep 30
             .map(|arg| arg.to_string_lossy().into_owned())
             .collect::<Vec<_>>();
         let mihomo_args = mihomo
+            .get_args()
+            .map(|arg| arg.to_string_lossy().into_owned())
+            .collect::<Vec<_>>();
+        let concord_args = concord
             .get_args()
             .map(|arg| arg.to_string_lossy().into_owned())
             .collect::<Vec<_>>();
@@ -698,5 +704,6 @@ exec sleep 30
             mihomo_args,
             vec!["-f".to_owned(), "/tmp/proxyctl-test.json".to_owned()]
         );
+        assert_eq!(concord_args, vec!["run", "-c", "/tmp/proxyctl-test.json"]);
     }
 }
