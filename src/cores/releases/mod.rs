@@ -1,4 +1,5 @@
 //! Upstream-specific asset naming and archive policy.
+mod concord;
 mod mihomo;
 mod sing_box;
 mod xray;
@@ -15,6 +16,7 @@ pub fn resolve(core: CoreId, tag: &str) -> anyhow::Result<CoreAsset> {
         CoreId::SingBox => sing_box::resolve(tag),
         CoreId::Xray => xray::resolve(),
         CoreId::Mihomo => mihomo::resolve(tag),
+        CoreId::Concord => concord::resolve(tag),
     }
 }
 pub fn version_from_tag(tag: &str) -> anyhow::Result<&str> {
