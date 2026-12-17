@@ -208,6 +208,7 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 
 | Date | Phase | Change | Commit | Verification |
 |---|---|---|---|---|
+| 2026-12-17 | Phase 5 | Set Concord's generated profile log level to `warning` so runtime warnings/errors remain available to Proxyctl diagnostics without enabling verbose debug logging | `07f974d8` | Focused adapter test pending |
 | 2026-12-17 | Phase 5 | Made the generated first-outbound name owned before moving the proxy array into the serialized Concord profile, avoiding a borrow/move conflict in the config builder | `197030cb` | Compile and adapter tests pending |
 | 2026-12-17 | Phase 5 | Made the invalid-node fixture independent of fingerprint-list changes by using SNI while TLS is disabled; the valid-but-unmapped fingerprint fixture remains explicitly unsupported | `b164b25d` | Focused compatibility tests pending |
 | 2026-12-17 | Phase 5 | Preserved Phase 3 compatibility semantics in Concord: shared validation now classifies malformed nodes as `invalid` before the adapter allowlist reports valid-but-unmapped options as `unsupported`; added both regressions | `0563d37d` | Focused compatibility tests pending |
