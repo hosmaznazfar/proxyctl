@@ -30,6 +30,17 @@ fn select_use_core(
     }
 }
 
+fn ensure_preferred_core_installed(
+    core: crate::cores::CoreId,
+    executable: &std::path::Path,
+) -> anyhow::Result<()> {
+    anyhow::ensure!(
+        executable.is_file(),
+        "preferred core '{core}' is no longer installed; run 'proxyctl setup --core {core}', choose another with 'proxyctl config core <core>', or clear it with 'proxyctl config reset core'"
+    );
+    Ok(())
+}
+
 /// Write the one-shot acknowledgement, then close stdout so a future detached supervisor can
 /// keep monitoring without keeping the front end's acknowledgement pipe open.
 #[cfg(target_os = "linux")]
@@ -518,10 +529,8 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
             };
             let (core, from_preference) = select_use_core(core.as_deref(), preferred)?;
             if from_preference {
-                anyhow::ensure!(
-                    crate::cores::core_binary_path(core)?.is_file(),
-                    "preferred core '{core}' is no longer installed; run 'proxyctl setup --core {core}', choose another with 'proxyctl config core <core>', or clear it with 'proxyctl config reset core'"
-                );
+                let executable = crate::cores::core_binary_path(core)?;
+                ensure_preferred_core_installed(core, &executable)?;
             }
             let database_path = default_database_path()?;
             let selected = nodes::resolve_node_selection(
@@ -1336,7 +1345,7 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
 
 #[cfg(test)]
 mod core_selection_tests {
-    use super::select_use_core;
+    use super::{ensure_preferred_core_installed, select_use_core};
     use crate::cores::CoreId;
 
     #[test]
@@ -1367,5 +1376,28 @@ mod core_selection_tests {
     #[test]
     fn invalid_explicit_core_is_rejected_even_when_preference_exists() {
         assert!(select_use_core(Some("unknown"), Some(CoreId::Mihomo)).is_err());
+    }
+
+    #[test]
+    fn unavailable_preferred_core_fails_with_recovery_guidance() {
+        let directory = tempfile::tempdir().unwrap();
+        let executable = directory.path().join("sing-box");
+
+        let error = ensure_preferred_core_installed(CoreId::SingBox, &executable)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("no longer installed"));
+        assert!(error.contains("proxyctl setup --core sing-box"));
+        assert!(error.contains("proxyctl config core <core>"));
+        assert!(error.contains("proxyctl config reset core"));
+    }
+
+    #[test]
+    fn installed_preferred_core_passes_availability_guard() {
+        let directory = tempfile::tempdir().unwrap();
+        let executable = directory.path().join("sing-box");
+        std::fs::write(&executable, b"test executable").unwrap();
+
+        ensure_preferred_core_installed(CoreId::SingBox, &executable).unwrap();
     }
 }
