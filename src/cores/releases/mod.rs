@@ -40,6 +40,16 @@ mod tests {
     }
 
     #[test]
+    fn concord_dispatch_resolves_the_pinned_release_asset_shape() {
+        let asset = super::resolve(crate::cores::CoreId::Concord, "v0.1.0+3").unwrap();
+        assert_eq!(
+            asset.name,
+            "concord-v0.1.0.3-x86_64-unknown-linux-gnu.tar.gz"
+        );
+        assert!(matches!(asset.format, super::super::archive::ArchiveFormat::TarGz));
+    }
+
+    #[test]
     fn rejects_non_semver_release_tags() {
         for tag in ["", "v", "latest", "v1.2", "v1.2.3+bad metadata"] {
             assert!(version_from_tag(tag).is_err(), "{tag}");
