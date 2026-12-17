@@ -217,6 +217,7 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 | 2026-12-17 | Phase 4 | Clarified preferred-core state in `proxyctl cores` and both config summaries; stale preferences are visibly marked unavailable. Audited list/show/status semantics to keep active session, compatibility, and benchmark targets distinct | `21a03fb5`, `cb3c9494` | Maintainer reports the focused presentation test and formatting completed |
 | 2026-12-17 | Roadmap | Added a deferred core-priority policy: custom ordered list and opt-in automatic ranking from measured network performance plus relevant host/runtime specifications, with explicit-selection and no-silent-switch safeguards | — | Plan-only; no implementation or behavior change |
 | 2026-12-17 | Phase 4 | Made preferred-core installation validation directly testable; added regressions proving an uninstalled core cannot overwrite an existing preference and saved preference files/directories retain private Unix permissions | `461af93a` | Focused local service tests pending |
+| 2026-12-17 | Phase 4 | Extracted the saved-preference availability guard and added tests for the unavailable-core failure guidance and the installed-core success path; the `use` handler still fails closed without fallback | `c83c0ebd` | Focused local selection tests pending |
 
 ## Current next action
 
