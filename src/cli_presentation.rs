@@ -28,10 +28,7 @@ pub(super) fn core_inventory_status_line(
     }
 }
 
-pub(super) fn preferred_core_status_line(
-    preferred: Option<CoreId>,
-    installed: bool,
-) -> String {
+pub(super) fn preferred_core_status_line(preferred: Option<CoreId>, installed: bool) -> String {
     match preferred {
         Some(core) if installed => format!("Preferred core: {core} (installed)"),
         Some(core) => format!("Preferred core: {core} (not installed; no automatic fallback)"),

@@ -30,7 +30,6 @@ fn select_use_core(
     }
 }
 
-
 /// Write the one-shot acknowledgement, then close stdout so a future detached supervisor can
 /// keep monitoring without keeping the front end's acknowledgement pipe open.
 #[cfg(target_os = "linux")]
@@ -1370,4 +1369,3 @@ mod core_selection_tests {
         assert!(select_use_core(Some("unknown"), Some(CoreId::Mihomo)).is_err());
     }
 }
-
