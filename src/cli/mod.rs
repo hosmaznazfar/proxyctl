@@ -217,7 +217,7 @@ mod tests {
     }
 
     #[test]
-    fn list_command_accepts_metric_sorting_and_optional_core() {
+    fn list_command_accepts_metric_sorting_and_optional_sort_core() {
         assert!(Cli::try_parse_from(["proxyctl", "list", "--sort", "ping"]).is_ok());
         assert!(
             Cli::try_parse_from(["proxyctl", "list", "--sort", "download", "--core", "xray"])
@@ -225,10 +225,14 @@ mod tests {
         );
         assert!(Cli::try_parse_from(["proxyctl", "list", "--core", "xray"]).is_err());
         assert!(Cli::try_parse_from(["proxyctl", "list", "--sort", "unknown"]).is_err());
+        assert!(Cli::try_parse_from(["proxyctl", "stop"]).is_ok());
+    }
+
+    #[test]
+    fn use_command_accepts_optional_core_and_tun_flags() {
+        assert!(Cli::try_parse_from(["proxyctl", "use", "12"]).is_ok());
         assert!(Cli::try_parse_from(["proxyctl", "use", "12", "--core", "xray"]).is_ok());
         assert!(Cli::try_parse_from(["proxyctl", "use", "12", "--core", "xray", "--tun"]).is_ok());
-        assert!(Cli::try_parse_from(["proxyctl", "use", "12"]).is_ok());
-        assert!(Cli::try_parse_from(["proxyctl", "stop"]).is_ok());
     }
 
     #[test]
