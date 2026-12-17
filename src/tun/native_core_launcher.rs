@@ -384,6 +384,7 @@ mod tests {
             ["-f", "/tmp/proxyctl-native.json"]
         );
         assert!(native_core_arguments(CoreId::Xray, config).is_err());
+        assert!(native_core_arguments(CoreId::Concord, config).is_err());
         assert!(native_core_arguments(CoreId::SingBox, Path::new("relative.json")).is_err());
     }
 
