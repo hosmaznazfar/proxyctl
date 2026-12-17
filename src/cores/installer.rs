@@ -83,7 +83,7 @@ pub fn install_or_update(
 fn validate_concord_staged_profile(executable: &std::path::Path) -> anyhow::Result<()> {
     use std::{fs, process::Command, time::Duration};
 
-    const MINIMAL_PROFILE: &str = "mixed-port: 0\\nallow-lan: false\\nbind-address: 127.0.0.1\\nlog-level: warning\\n";
+    const MINIMAL_PROFILE: &str = "mixed-port: 0\nallow-lan: false\nbind-address: 127.0.0.1\nlog-level: warning\n";
 
     let directory = tempfile::tempdir().context("could not create private Concord validation directory")?;
     let profile = directory.path().join("profile.yaml");
