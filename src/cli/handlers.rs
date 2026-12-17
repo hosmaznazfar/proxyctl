@@ -16,6 +16,57 @@ use crate::{
 #[cfg(target_os = "linux")]
 use std::io::IsTerminal;
 
+
+fn select_use_core(
+    explicit: Option<&str>,
+    preferred: Option<crate::cores::CoreId>,
+) -> anyhow::Result<(crate::cores::CoreId, bool)> {
+    match explicit {
+        Some(value) => Ok((value.parse()?, false)),
+        None => preferred
+            .map(|core| (core, true))
+            .ok_or_else(|| anyhow::anyhow!(
+                "no preferred core is configured; pass --core or set one with 'proxyctl config core <core>'"
+            )),
+    }
+}
+
+#[cfg(test)]
+mod core_selection_tests {
+    use super::select_use_core;
+    use crate::cores::CoreId;
+
+    #[test]
+    fn explicit_core_overrides_preference_without_mutating_it() {
+        let saved_preference = Some(CoreId::Mihomo);
+        assert_eq!(
+            select_use_core(Some("xray"), saved_preference).unwrap(),
+            (CoreId::Xray, false)
+        );
+        assert_eq!(saved_preference, Some(CoreId::Mihomo));
+    }
+
+    #[test]
+    fn preferred_core_is_used_when_no_explicit_core_is_given() {
+        assert_eq!(
+            select_use_core(None, Some(CoreId::SingBox)).unwrap(),
+            (CoreId::SingBox, true)
+        );
+    }
+
+    #[test]
+    fn missing_preference_requires_explicit_core_or_configuration() {
+        let error = select_use_core(None, None).unwrap_err().to_string();
+        assert!(error.contains("no preferred core is configured"));
+        assert!(error.contains("proxyctl config core <core>"));
+    }
+
+    #[test]
+    fn invalid_explicit_core_is_rejected_even_when_preference_exists() {
+        assert!(select_use_core(Some("unknown"), Some(CoreId::Mihomo)).is_err());
+    }
+}
+
 /// Write the one-shot acknowledgement, then close stdout so a future detached supervisor can
 /// keep monitoring without keeping the front end's acknowledgement pipe open.
 #[cfg(target_os = "linux")]
@@ -492,21 +543,18 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
             tun_probe_status,
             tun_family,
         } => {
-            let core = match core.as_deref() {
-                Some(explicit) => parse_core(Some(explicit))?
-                    .ok_or_else(|| anyhow::anyhow!("--core must name a supported core"))?,
-                None => {
-                    let preferred = crate::services::core_preference::preferred_core()?
-                        .ok_or_else(|| anyhow::anyhow!(
-                            "no preferred core is configured; pass --core or set one with 'proxyctl config core <core>'"
-                        ))?;
-                    anyhow::ensure!(
-                        crate::cores::core_binary_path(preferred)?.is_file(),
-                        "preferred core '{preferred}' is no longer installed; run 'proxyctl setup --core {preferred}', choose another with 'proxyctl config core <core>', or clear it with 'proxyctl config reset core'"
-                    );
-                    preferred
-                }
+            let preferred = if core.is_none() {
+                crate::services::core_preference::preferred_core()?
+            } else {
+                None
             };
+            let (core, from_preference) = select_use_core(core.as_deref(), preferred)?;
+            if from_preference {
+                anyhow::ensure!(
+                    crate::cores::core_binary_path(core)?.is_file(),
+                    "preferred core '{core}' is no longer installed; run 'proxyctl setup --core {core}', choose another with 'proxyctl config core <core>', or clear it with 'proxyctl config reset core'"
+                );
+            }
             let database_path = default_database_path()?;
             let selected = nodes::resolve_node_selection(
                 &database_path,
