@@ -7,10 +7,11 @@ pub enum CoreId {
     SingBox,
     Xray,
     Mihomo,
+    Concord,
 }
 
 impl CoreId {
-    pub const ALL: [Self; 3] = [Self::SingBox, Self::Xray, Self::Mihomo];
+    pub const ALL: [Self; 4] = [Self::SingBox, Self::Xray, Self::Mihomo, Self::Concord];
 
     /// Build the CLI's accepted core-name list from the authoritative core catalog.
     pub fn cli_value_parser() -> clap::builder::PossibleValuesParser {
@@ -22,6 +23,7 @@ impl CoreId {
             Self::SingBox => "sing-box",
             Self::Xray => "xray",
             Self::Mihomo => "mihomo",
+            Self::Concord => "concord",
         }
     }
 
@@ -34,6 +36,7 @@ impl CoreId {
             Self::SingBox => "https://api.github.com/repos/SagerNet/sing-box/releases?per_page=10",
             Self::Xray => "https://api.github.com/repos/XTLS/Xray-core/releases?per_page=10",
             Self::Mihomo => "https://api.github.com/repos/MetaCubeX/mihomo/releases?per_page=10",
+            Self::Concord => "https://api.github.com/repos/concord-net/concord/releases?per_page=10",
         }
     }
 
@@ -41,6 +44,7 @@ impl CoreId {
         match self {
             Self::SingBox | Self::Xray => Some("version"),
             Self::Mihomo => Some("-v"),
+            Self::Concord => None,
         }
     }
 }
@@ -75,6 +79,7 @@ mod tests {
         assert_eq!("sing-box".parse::<CoreId>().unwrap(), CoreId::SingBox);
         assert_eq!("XRAY".parse::<CoreId>().unwrap(), CoreId::Xray);
         assert_eq!("Mihomo".parse::<CoreId>().unwrap(), CoreId::Mihomo);
+        assert_eq!("Concord".parse::<CoreId>().unwrap(), CoreId::Concord);
         assert!("unknown".parse::<CoreId>().is_err());
     }
 }
