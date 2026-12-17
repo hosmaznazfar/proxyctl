@@ -21,6 +21,10 @@ pub fn install_or_update(
         cfg!(all(target_os = "linux", target_arch = "x86_64")),
         "managed core installation currently supports Linux x86_64 only"
     );
+    ensure!(
+        core != CoreId::Concord || cfg!(target_env = "gnu"),
+        "managed Concord installation requires a glibc-based Linux x86_64 system"
+    );
     let release = latest_release(core.release_api(), channel)?;
     let spec = releases::resolve(core, &release.tag_name)?;
     let asset = release.asset(&spec.name)?;
