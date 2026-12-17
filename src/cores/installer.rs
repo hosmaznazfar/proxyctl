@@ -296,7 +296,7 @@ mod tests {
     fn concord_staged_validation_withholds_native_error_output() {
         let directory = tempfile::tempdir().unwrap();
         let executable = directory.path().join("concord");
-        fs::write(&executable, b"#!/bin/sh\nprintf 'private-secret-value\\n' >&2\nexit 1\n").unwrap();
+        std::fs::write(&executable, b"#!/bin/sh\nprintf 'private-secret-value\\n' >&2\nexit 1\n").unwrap();
         use std::os::unix::fs::PermissionsExt;
         fs::set_permissions(&executable, fs::Permissions::from_mode(0o755)).unwrap();
 
