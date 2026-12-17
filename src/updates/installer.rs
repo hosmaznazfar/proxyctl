@@ -286,7 +286,10 @@ mod tests {
             )
             .is_err()
         );
-        assert!(!hook_called.get(), "invalid staged binaries must not stop active cores");
+        assert!(
+            !hook_called.get(),
+            "invalid staged binaries must not stop active cores"
+        );
 
         let output = Command::new(&destination)
             .arg("--version")

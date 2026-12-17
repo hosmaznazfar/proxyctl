@@ -2,8 +2,8 @@
 pub mod adapters;
 pub mod archive;
 mod catalog;
-pub mod installer;
 pub(crate) mod install_record;
+pub mod installer;
 mod paths;
 pub mod releases;
 

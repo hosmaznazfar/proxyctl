@@ -32,7 +32,10 @@ mod tests {
     #[test]
     fn accepts_semver_build_metadata_in_release_tags() {
         assert_eq!(version_from_tag("v0.1.0+3").unwrap(), "0.1.0+3");
-        assert_eq!(version_from_tag("v1.2.3-alpha.1+build.7").unwrap(), "1.2.3-alpha.1+build.7");
+        assert_eq!(
+            version_from_tag("v1.2.3-alpha.1+build.7").unwrap(),
+            "1.2.3-alpha.1+build.7"
+        );
     }
 
     #[test]

@@ -25,7 +25,11 @@ struct InstallRecord {
 pub fn save(core: CoreId, version: &str, executable: &Path) -> anyhow::Result<()> {
     Version::parse(version).context("managed core release record has an invalid SemVer version")?;
     let directory = core_install_directory(core)?;
-    save_to_path(&directory.join(RECORD_FILE), version, &hash_file(executable)?)
+    save_to_path(
+        &directory.join(RECORD_FILE),
+        version,
+        &hash_file(executable)?,
+    )
 }
 
 /// Return the recorded version only when the installed executable still matches its digest.
@@ -74,7 +78,9 @@ fn save_to_path(path: &Path, version: &str, executable_sha256: &str) -> anyhow::
                 .all(|byte| byte.is_ascii_hexdigit()),
         "managed core executable SHA-256 digest is malformed"
     );
-    let parent = path.parent().context("managed core release record has no parent")?;
+    let parent = path
+        .parent()
+        .context("managed core release record has no parent")?;
     fs::create_dir_all(parent)?;
     set_private_dir(parent)?;
     let bytes = serde_json::to_vec_pretty(&InstallRecord {
