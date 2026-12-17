@@ -89,12 +89,12 @@ Implementation sequence:
 
 ### Phase 4 — Explicit core selection and preference
 
-- [x] Review current CLI selection and activation flow before changing it: `proxyctl use` currently requires explicit `--core`; activation receives a concrete `CoreId`, checks node compatibility, and does not resolve or change preferences. `proxyctl cores` reports installed versions; `proxyctl status` reports the active session core. Compatibility remains node-specific and is already available through `proxyctl check`.
+- [x] Review the pre-change CLI selection and activation flow: `proxyctl use` required explicit `--core`; activation received a concrete `CoreId`, checked node compatibility, and did not resolve or change preferences. `proxyctl cores` reports installed versions; `proxyctl status` reports the active session core. Compatibility remains node-specific and is available through `proxyctl check`.
 - [x] Preserve explicit `--core` selection and current behavior when no preference exists: explicit selection overrides the saved preference; without an explicit core or saved preference, the command explains how to configure one.
 - [x] Add a separate private `preferred-core.json` preference store, independent of listener settings; validate the selected core against its installed executable before saving, write atomically with restrictive permissions, and fail closed on malformed or unknown values. Maintainer reports the focused storage tests passed (2/2).
 - [x] Make `proxyctl use <node>` resolve the saved preference only when `--core` is omitted; explicit `--core` overrides it without changing the saved preference. If the saved core is no longer installed, fail with setup/change/reset guidance and never fall back. Focused selection tests passed (4/4).
 - [ ] Make list/show/status output clear about installed, selected, preferred, and compatible cores.
-- [ ] Never silently change the preferred or active core because another core scores better.
+- [x] Confirmed there is no automatic compatibility- or benchmark-based core switching; explicit selection and the saved preference remain under user control.
 
 **Acceptance:** users can explicitly select/switch cores; a saved preference is predictable and can be overridden per command.
 
