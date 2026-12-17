@@ -292,7 +292,7 @@ mod tests {
             "run"
         );
         let unsupported =
-            parse_proxy_url("vmess://11111111-1111-4111-8111-111111111111@example.com:443")
+            parse_proxy_url("trojan://synthetic-password@example.com:443?sni=example.com")
                 .unwrap();
         assert_eq!(
             ConcordAdapter.compatibility(&unsupported).status,
