@@ -16,7 +16,6 @@ use crate::{
 #[cfg(target_os = "linux")]
 use std::io::IsTerminal;
 
-
 fn select_use_core(
     explicit: Option<&str>,
     preferred: Option<crate::cores::CoreId>,
