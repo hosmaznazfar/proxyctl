@@ -353,6 +353,34 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn staged_release_record_matches_the_atomically_replaced_executable() {
+        let directory = tempfile::tempdir().expect("temporary directory");
+        let destination = directory.path().join("concord");
+        let record = directory.path().join("installed-release.json");
+        let bytes = b"#!/bin/sh\\nprintf 'concord test build\\\\n'\\n";
+
+        replace_executable_with_staged_validator_and_hook(
+            &destination,
+            bytes,
+            |staged| {
+                assert!(staged.is_file());
+                Ok(())
+            },
+            |staged, replace| {
+                crate::cores::install_record::save_at(&record, "0.1.0+3", staged)?;
+                replace()
+            },
+        )
+        .expect("staged Concord executable and release record should commit together");
+
+        assert_eq!(
+            crate::cores::install_record::installed_version_at(&destination).unwrap(),
+            "0.1.0+3"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn closes_staged_file_before_executing_version_check() {
         let directory = tempfile::tempdir().expect("temporary directory");
         let destination = directory.path().join("managed-core");
