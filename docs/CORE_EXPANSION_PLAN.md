@@ -137,6 +137,15 @@ Concord's identity is confirmed as [concord-net/concord](https://github.com/conc
 
 **Acceptance:** supported nodes validate and activate through the loopback endpoint; unsupported features are reported; Concord's installed version is reliably verified; existing cores remain unaffected; TUN remains disabled.
 
+**Maintainer operational validation (after the local regression suite passes):**
+
+1. Install the managed release with `proxyctl setup --core concord`; verify `proxyctl cores` reports the recorded `0.1.0+3` version.
+2. Run `proxyctl check --core concord` with at least one stored VLESS/TCP node. Confirm the real Concord `-t -c` validator accepts the generated profile and unsupported transports/options are reported rather than dropped.
+3. For an explicit loopback smoke test, run `proxyctl use <node-id> --core concord`, inspect `proxyctl status`, verify the listener remains on `127.0.0.1:10909`, then run `proxyctl stop`. Use explicit `--core`; do not change the saved preferred core.
+4. Do not test Concord through TUN. Its adapter is intentionally ineligible until a separate audit and host-validation phase.
+
+The loopback smoke test changes the active proxy session while it runs; use a node known to work with Concord's currently supported VLESS/TCP subset and stop or restore the previous session afterward.
+
 ### Phase 6 — meow-rs evaluation and possible integration
 
 - [ ] Recheck current source, license, releases, platform support, and runtime interface.
