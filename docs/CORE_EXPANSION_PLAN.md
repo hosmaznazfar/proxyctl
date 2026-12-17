@@ -217,6 +217,7 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 
 | Date | Phase | Change | Commit | Verification |
 |---|---|---|---|---|
+| 2026-12-17 | Phase 5 | Documented the exact maintainer acceptance sequence for managed Concord installation/version reporting, native compatibility validation, explicit loopback activation/stop, and the prohibition on TUN/preference changes during the smoke test | `f2ad6667` | Documentation only |
 | 2026-12-17 | Phase 5 | Added a lifecycle regression proving the digest-backed `0.1.0+3` release record written for the staged bytes still verifies after those exact bytes are atomically renamed into the Concord executable path | `1a5c85e4` | Focused lifecycle test pending |
 | 2026-12-17 | Phase 5 | Simplified the release-record fixture to opaque executable bytes because this regression verifies digest identity and atomic replacement, not process execution | `fbeda049` | Focused lifecycle test pending |
 | 2026-12-17 | Phase 5 | Added a crate-private path-scoped release-record writer so the staged replacement lifecycle can be tested against a temporary executable/record pair without touching the maintainer's real managed-core directory | `8f13eea1` | Focused install-record/lifecycle tests pending |
