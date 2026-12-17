@@ -208,6 +208,7 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 
 | Date | Phase | Change | Commit | Verification |
 |---|---|---|---|---|
+| 2026-12-17 | Phase 5 | Removed superseded release-version blocker wording from the completed checklist item; the remaining open item is actual upstream-binary/profile validation | `125ab76b` | Documentation consistency review |
 | 2026-12-17 | Phase 5 | Reconciled the Phase 5 checklist: release/version contract, initial conservative adapter/lifecycle integration, and TUN-disabled invariant are implemented; actual upstream-binary validation and end-to-end loopback acceptance remain open | `0b04c7e9` | Source/docs status only; maintainer verification pending |
 | 2026-12-16 | Audit | Read-only review of the existing core architecture; no source changes | — | Static GitHub source review only; no tests run |
 | 2026-12-16 | Phase 0 | Added the roadmap and linked it from the main implementation plan | `193dd568`, `e1f3644b` | Documentation re-read from GitHub; links and phase sections verified |
