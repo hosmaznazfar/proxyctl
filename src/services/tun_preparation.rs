@@ -27,6 +27,10 @@ pub fn prepare_launch_spec(
 ) -> anyhow::Result<LaunchSpec> {
     ensure!(node_id != 0, "node ID must be non-zero");
     ensure!(port >= 1024, "listener port must be between 1024 and 65535");
+    ensure!(
+        core != CoreId::Concord,
+        "Concord does not support TUN activation"
+    );
     crate::services::activation::tun_handoff::ensure_tun_start_available(port)?;
 
     let db = NodeDatabase::open(default_database_path()?)?;
@@ -154,6 +158,7 @@ pub fn prepare_launch_spec(
         CoreId::SingBox => CoreKind::SingBox,
         CoreId::Xray => CoreKind::Xray,
         CoreId::Mihomo => CoreKind::Mihomo,
+        CoreId::Concord => anyhow::bail!("Concord does not support TUN activation"),
     };
     from_generated_config(GeneratedLaunchSpec {
         node_id,
