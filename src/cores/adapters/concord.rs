@@ -76,6 +76,7 @@ const ALLOWED_OPTIONS: &[&str] = &[
     "allowInsecure",
     "type",
     "encryption",
+    "headerType",
 ];
 
 pub struct ConcordAdapter;
@@ -267,6 +268,11 @@ mod tests {
         )
         .unwrap();
         assert!(ConcordAdapter.compatibility(&node).is_supported());
+        let plain_tcp_defaults = parse_proxy_url(
+            "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=tcp&headerType=none&encryption=none",
+        )
+        .unwrap();
+        assert!(ConcordAdapter.compatibility(&plain_tcp_defaults).is_supported());
         assert_eq!(ConcordAdapter.tun_attachment_mode(), TunAttachmentMode::Unsupported);
         assert_eq!(ConcordAdapter.activation_args(Path::new("profile.json"))[0].to_str().unwrap(), "run");
         let unsupported = parse_proxy_url(
