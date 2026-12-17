@@ -268,12 +268,12 @@ mod tests {
 
         let directory = tempfile::tempdir().expect("temporary directory");
         let destination = directory.path().join("managed-core");
-        let current = b"#!/bin/sh\\nprintf 'core version 1.2.3\\n'\\n";
+        let current = b"#!/bin/sh\nprintf 'core version 1.2.3\\n'\n";
         replace_executable(&destination, current, "1.2.3", "--version")
             .expect("initial executable should install");
 
         let hook_called = Cell::new(false);
-        let invalid = b"#!/bin/sh\\nprintf 'new binary\\n'\\n";
+        let invalid = b"#!/bin/sh\nprintf 'new binary\\n'\n";
         assert!(
             replace_executable_with_validator_and_hook(
                 &destination,
