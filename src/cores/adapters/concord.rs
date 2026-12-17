@@ -10,11 +10,9 @@ use crate::{
 };
 
 use super::{
-    BenchmarkTarget, CoreAdapter, TunAttachmentMode, json_config, summarize_validation_failure,
-    shared::{
-        Compatibility, CoreCapabilities, GeneratedConfig, tls_options,
-        validate_for_core,
-    },
+    BenchmarkTarget, CoreAdapter, TunAttachmentMode, json_config,
+    shared::{Compatibility, CoreCapabilities, GeneratedConfig, tls_options, validate_for_core},
+    summarize_validation_failure,
 };
 
 const CAPABILITIES: CoreCapabilities = CoreCapabilities {
@@ -87,7 +85,9 @@ impl ConcordAdapter {
         ensure!(
             compatibility.is_supported(),
             "{}",
-            compatibility.reason.unwrap_or_else(|| "node is incompatible".into())
+            compatibility
+                .reason
+                .unwrap_or_else(|| "node is incompatible".into())
         );
 
         let mut proxy = json!({
@@ -158,7 +158,10 @@ impl CoreAdapter for ConcordAdapter {
                 "Concord adapter currently supports only VLESS outbounds",
             );
         }
-        if node.options.keys().any(|key| !ALLOWED_OPTIONS.contains(&key.as_str()))
+        if node
+            .options
+            .keys()
+            .any(|key| !ALLOWED_OPTIONS.contains(&key.as_str()))
             || node
                 .option_entries
                 .iter()
@@ -184,7 +187,10 @@ impl CoreAdapter for ConcordAdapter {
         &self,
         targets: &[BenchmarkTarget<'_>],
     ) -> anyhow::Result<GeneratedConfig> {
-        ensure!(!targets.is_empty(), "Concord benchmark batch must not be empty");
+        ensure!(
+            !targets.is_empty(),
+            "Concord benchmark batch must not be empty"
+        );
         let mut proxies = Vec::with_capacity(targets.len());
         let mut listeners = Vec::with_capacity(targets.len());
         for target in targets {
@@ -242,10 +248,8 @@ impl CoreAdapter for ConcordAdapter {
     fn validate_config(&self, executable: &Path, config: &Path) -> anyhow::Result<()> {
         let mut command = Command::new(executable);
         command.arg("-t").arg("-c").arg(config);
-        let output = super::validation::run_validator(
-            command,
-            "could not run Concord profile validation",
-        )?;
+        let output =
+            super::validation::run_validator(command, "could not run Concord profile validation")?;
         ensure!(
             output.status.success(),
             "Concord rejected the generated configuration (exit status {:?}; {})",
@@ -272,13 +276,24 @@ mod tests {
             "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=tcp&headerType=none&encryption=none",
         )
         .unwrap();
-        assert!(ConcordAdapter.compatibility(&plain_tcp_defaults).is_supported());
-        assert_eq!(ConcordAdapter.tun_attachment_mode(), TunAttachmentMode::Unsupported);
-        assert_eq!(ConcordAdapter.activation_args(Path::new("profile.json"))[0].to_str().unwrap(), "run");
-        let unsupported = parse_proxy_url(
-            "vmess://11111111-1111-4111-8111-111111111111@example.com:443",
-        )
-        .unwrap();
+        assert!(
+            ConcordAdapter
+                .compatibility(&plain_tcp_defaults)
+                .is_supported()
+        );
+        assert_eq!(
+            ConcordAdapter.tun_attachment_mode(),
+            TunAttachmentMode::Unsupported
+        );
+        assert_eq!(
+            ConcordAdapter.activation_args(Path::new("profile.json"))[0]
+                .to_str()
+                .unwrap(),
+            "run"
+        );
+        let unsupported =
+            parse_proxy_url("vmess://11111111-1111-4111-8111-111111111111@example.com:443")
+                .unwrap();
         assert_eq!(
             ConcordAdapter.compatibility(&unsupported).status,
             super::super::CompatibilityStatus::Unsupported
@@ -292,7 +307,10 @@ mod tests {
         )
         .unwrap();
         let config: Value = serde_json::from_slice(
-            &ConcordAdapter.generate_activation_config(&node, 10909).unwrap().content,
+            &ConcordAdapter
+                .generate_activation_config(&node, 10909)
+                .unwrap()
+                .content,
         )
         .unwrap();
         assert_eq!(config["mixed-port"], 10909);
@@ -313,10 +331,9 @@ mod tests {
             "vless://11111111-1111-4111-8111-111111111111@example.com:443#proxyctl-route",
         )
         .unwrap();
-        let config: Value = serde_json::from_slice(
-            &ConcordAdapter.generate_config(&node).unwrap().content,
-        )
-        .unwrap();
+        let config: Value =
+            serde_json::from_slice(&ConcordAdapter.generate_config(&node).unwrap().content)
+                .unwrap();
         assert_eq!(config["proxies"][0]["name"], "proxyctl-route");
         assert_eq!(config["proxy-groups"][0]["name"], "proxyctl-default-route");
         assert_eq!(config["rules"][0], "MATCH,proxyctl-default-route");
@@ -365,10 +382,9 @@ mod tests {
             "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&insecure=1",
         )
         .unwrap();
-        let config: Value = serde_json::from_slice(
-            &ConcordAdapter.generate_config(&insecure).unwrap().content,
-        )
-        .unwrap();
+        let config: Value =
+            serde_json::from_slice(&ConcordAdapter.generate_config(&insecure).unwrap().content)
+                .unwrap();
         assert_eq!(config["proxies"][0]["skip-cert-verify"], true);
     }
 
@@ -379,7 +395,10 @@ mod tests {
         )
         .unwrap();
         let compatibility = ConcordAdapter.compatibility(&node);
-        assert_eq!(compatibility.status, super::super::CompatibilityStatus::Unsupported);
+        assert_eq!(
+            compatibility.status,
+            super::super::CompatibilityStatus::Unsupported
+        );
         let reason = compatibility.reason.unwrap();
         assert!(!reason.contains("chrome"));
 

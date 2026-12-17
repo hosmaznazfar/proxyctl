@@ -29,11 +29,7 @@ pub fn save(core: CoreId, version: &str, executable: &Path) -> anyhow::Result<()
 
 /// Save a digest-backed record at an explicit path. Kept crate-private so lifecycle tests can
 /// prove the record and executable are committed as one replacement operation.
-pub(crate) fn save_at(
-    record_path: &Path,
-    version: &str,
-    executable: &Path,
-) -> anyhow::Result<()> {
+pub(crate) fn save_at(record_path: &Path, version: &str, executable: &Path) -> anyhow::Result<()> {
     Version::parse(version).context("managed core release record has an invalid SemVer version")?;
     save_to_path(record_path, version, &hash_file(executable)?)
 }

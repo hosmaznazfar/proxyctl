@@ -46,7 +46,10 @@ mod tests {
             asset.name,
             "concord-v0.1.0.3-x86_64-unknown-linux-gnu.tar.gz"
         );
-        assert!(matches!(asset.format, super::super::archive::ArchiveFormat::TarGz));
+        assert!(matches!(
+            asset.format,
+            super::super::archive::ArchiveFormat::TarGz
+        ));
     }
 
     #[test]

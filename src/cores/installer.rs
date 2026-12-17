@@ -6,7 +6,9 @@ use crate::{
     cores::{CoreId, archive::extract_binary, core_binary_path, core_install_directory, releases},
     updates::{
         artifact::{download, verify_sha256},
-        installer::{replace_executable_with_hook, replace_executable_with_staged_validator_and_hook},
+        installer::{
+            replace_executable_with_hook, replace_executable_with_staged_validator_and_hook,
+        },
         release::{ReleaseChannel, latest_release},
     },
 };
@@ -87,9 +89,11 @@ pub fn install_or_update(
 fn validate_concord_staged_profile(executable: &std::path::Path) -> anyhow::Result<()> {
     use std::{fs, process::Command, time::Duration};
 
-    const MINIMAL_PROFILE: &str = "mixed-port: 0\nallow-lan: false\nbind-address: 127.0.0.1\nlog-level: warning\n";
+    const MINIMAL_PROFILE: &str =
+        "mixed-port: 0\nallow-lan: false\nbind-address: 127.0.0.1\nlog-level: warning\n";
 
-    let directory = tempfile::tempdir().context("could not create private Concord validation directory")?;
+    let directory =
+        tempfile::tempdir().context("could not create private Concord validation directory")?;
     let profile = directory.path().join("profile.yaml");
     fs::write(&profile, MINIMAL_PROFILE)
         .context("could not write private Concord validation profile")?;
