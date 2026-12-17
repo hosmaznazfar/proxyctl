@@ -18,7 +18,8 @@ pub(super) fn completion_script(shell: Shell) -> String {
         append_fish_option_candidates(&Cli::command(), &mut Vec::new(), &mut candidate_rules);
         candidate_rules.extend([
             "complete -c proxyctl -a 'listen-port' -n '__fish_seen_subcommand_from config set'",
-            "complete -c proxyctl -a 'listen-port' -n '__fish_seen_subcommand_from config reset'",
+            "complete -c proxyctl -a 'listen-port core tun-family' -n '__fish_seen_subcommand_from config reset'",
+            "complete -c proxyctl -a 'sing-box xray mihomo' -n '__fish_seen_subcommand_from config core'",
             "complete -c proxyctl -a 'compact normal full' -n '__fish_seen_subcommand_from config display profile'",
             "complete -c proxyctl -a 'compact normal full' -n '__fish_seen_subcommand_from config display add-field'",
             "complete -c proxyctl -a 'compact normal full' -n '__fish_seen_subcommand_from config display remove-field'",
