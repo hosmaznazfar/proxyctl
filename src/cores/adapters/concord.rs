@@ -118,6 +118,11 @@ impl ConcordAdapter {
             .and_then(|proxy| proxy.get("name"))
             .and_then(Value::as_str)
             .unwrap_or("proxy");
+        let group_name = if first_name.eq_ignore_ascii_case("proxyctl-route") {
+            "proxyctl-default-route"
+        } else {
+            "proxyctl-route"
+        };
         json!({
             "mixed-port": 0,
             "allow-lan": false,
@@ -126,11 +131,11 @@ impl ConcordAdapter {
             "log-level": "silent",
             "proxies": proxies,
             "proxy-groups": [{
-                "name": "PROXY",
+                "name": group_name,
                 "type": "select",
                 "proxies": [first_name]
             }],
-            "rules": ["MATCH,PROXY"]
+            "rules": [format!("MATCH,{group_name}")]
         })
     }
 }
