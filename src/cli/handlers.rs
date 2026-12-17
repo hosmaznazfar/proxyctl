@@ -613,10 +613,27 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
                         crate::services::tun_config::reset()?;
                         println!("Restored default TUN address-family preference: auto");
                     }
+                    "core" => {
+                        crate::services::core_preference::reset_preferred_core()?;
+                        println!("Cleared preferred core.");
+                    }
                     _ => anyhow::bail!(
-                        "unknown config key '{key}'; expected 'listen-port' or 'tun-family'"
+                        "unknown config key '{key}'; expected 'listen-port', 'tun-family', or 'core'"
                     ),
                 },
+                Some(ConfigAction::Core { core }) => {
+                    let preferences = crate::services::core_preference::preferred_core;
+                    if let Some(core) = core {
+                        let core = core.parse::<crate::cores::CoreId>()?;
+                        crate::services::core_preference::set_preferred_core(core)?;
+                        println!("Saved preferred core: {core}");
+                    } else if let Some(core) = preferences()? {
+                        println!("Preferred core: {core}");
+                    } else {
+                        println!("Preferred core: not set.");
+                        println!("Set one with: proxyctl config core <core>");
+                    }
+                }
                 Some(ConfigAction::TunFamily { family }) => {
                     let settings = crate::services::tun_config::address_family()?;
                     if let Some(family) = family {
