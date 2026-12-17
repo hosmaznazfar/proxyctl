@@ -142,7 +142,8 @@ mod tests {
                     );
                     assert_eq!(document["allow-lan"], false);
                 }
-            }
+                            _ => unreachable!("test only exercises the explicitly listed core variants"),
+}
             let serialized = String::from_utf8(generated.content).unwrap();
             assert!(!serialized.contains("first-secret"));
             assert!(serialized.contains("second-secret"));
@@ -180,7 +181,8 @@ mod tests {
                         assert_eq!(document["inbounds"][0]["settings"]["ip"], "127.0.0.1");
                     }
                     CoreId::Mihomo => unreachable!(),
-                }
+                                    _ => unreachable!("test only exercises the explicitly listed core variants"),
+}
             }
         }
     }
@@ -293,7 +295,8 @@ mod tests {
                         document["listeners"].as_array().unwrap().len(),
                         document["proxies"].as_array().unwrap().len(),
                     ),
-                };
+                                    _ => unreachable!("test only exercises the explicitly listed core variants"),
+};
                 assert_eq!(
                     inbounds, count,
                     "{core} listener count at batch size {count}"
@@ -313,7 +316,8 @@ mod tests {
                         );
                     }
                     CoreId::Mihomo => {}
-                }
+                                    _ => unreachable!("test only exercises the explicitly listed core variants"),
+}
             }
         }
     }
