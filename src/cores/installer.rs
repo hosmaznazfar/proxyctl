@@ -163,6 +163,148 @@ fn reported_version_matches(output: &str, expected: &str) -> bool {
 mod tests {
     use super::*;
 
+    #[cfg(unix)]
+    #[test]
+    fn concord_staged_validation_uses_check_mode_and_a_private_loopback_profile() {
+        let directory = tempfile::tempdir().unwrap();
+        let executable = directory.path().join("concord");
+        fs::write(
+            &executable,
+            b"#!/bin/sh\ntest \"$1\" = \"-t\" || exit 11\ntest \"$2\" = \"-c\" || exit 12\ntest -f \"$3\" || exit 13\ngrep -q '^mixed-port: 0
+        assert_eq!(
+            reported_version("sing-box version 1.14.4\nEnvironment: go1.26.10 linux/amd64")
+                .unwrap(),
+            "1.14.4"
+        );
+        assert_eq!(
+            reported_version("Xray 26.11.9 (Xray, Penetrates Everything.) 676eaf6").unwrap(),
+            "26.11.9"
+        );
+        assert_eq!(
+            reported_version("Mihomo Meta v1.19.34 linux amd64 with go1.26.11").unwrap(),
+            "1.19.34"
+        );
+        assert!(reported_version("version unknown").is_err());
+    }
+
+    #[test]
+    fn matches_core_versions_with_optional_v_prefix() {
+        assert!(reported_version_matches(
+            "Mihomo Meta v1.19.33 linux amd64",
+            "1.19.33"
+        ));
+        assert!(reported_version_matches(
+            "sing-box version 1.14.4",
+            "1.14.4"
+        ));
+        assert!(!reported_version_matches(
+            "Mihomo Meta v1.19.330",
+            "1.19.33"
+        ));
+        assert!(reported_version_matches(
+            "sing-box version 1.15.0-alpha.13",
+            "1.15.0-alpha.13"
+        ));
+    }
+}
+ \"$3\" || exit 14\ngrep -q '^allow-lan: false
+        assert_eq!(
+            reported_version("sing-box version 1.14.4\nEnvironment: go1.26.10 linux/amd64")
+                .unwrap(),
+            "1.14.4"
+        );
+        assert_eq!(
+            reported_version("Xray 26.11.9 (Xray, Penetrates Everything.) 676eaf6").unwrap(),
+            "26.11.9"
+        );
+        assert_eq!(
+            reported_version("Mihomo Meta v1.19.34 linux amd64 with go1.26.11").unwrap(),
+            "1.19.34"
+        );
+        assert!(reported_version("version unknown").is_err());
+    }
+
+    #[test]
+    fn matches_core_versions_with_optional_v_prefix() {
+        assert!(reported_version_matches(
+            "Mihomo Meta v1.19.33 linux amd64",
+            "1.19.33"
+        ));
+        assert!(reported_version_matches(
+            "sing-box version 1.14.4",
+            "1.14.4"
+        ));
+        assert!(!reported_version_matches(
+            "Mihomo Meta v1.19.330",
+            "1.19.33"
+        ));
+        assert!(reported_version_matches(
+            "sing-box version 1.15.0-alpha.13",
+            "1.15.0-alpha.13"
+        ));
+    }
+}
+ \"$3\" || exit 15\ngrep -q '^bind-address: 127.0.0.1
+        assert_eq!(
+            reported_version("sing-box version 1.14.4\nEnvironment: go1.26.10 linux/amd64")
+                .unwrap(),
+            "1.14.4"
+        );
+        assert_eq!(
+            reported_version("Xray 26.11.9 (Xray, Penetrates Everything.) 676eaf6").unwrap(),
+            "26.11.9"
+        );
+        assert_eq!(
+            reported_version("Mihomo Meta v1.19.34 linux amd64 with go1.26.11").unwrap(),
+            "1.19.34"
+        );
+        assert!(reported_version("version unknown").is_err());
+    }
+
+    #[test]
+    fn matches_core_versions_with_optional_v_prefix() {
+        assert!(reported_version_matches(
+            "Mihomo Meta v1.19.33 linux amd64",
+            "1.19.33"
+        ));
+        assert!(reported_version_matches(
+            "sing-box version 1.14.4",
+            "1.14.4"
+        ));
+        assert!(!reported_version_matches(
+            "Mihomo Meta v1.19.330",
+            "1.19.33"
+        ));
+        assert!(reported_version_matches(
+            "sing-box version 1.15.0-alpha.13",
+            "1.15.0-alpha.13"
+        ));
+    }
+}
+ \"$3\" || exit 16\n",
+        )
+        .unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&executable, fs::Permissions::from_mode(0o755)).unwrap();
+
+        validate_concord_staged_profile(&executable)
+            .expect("Concord staged profile check should succeed");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn concord_staged_validation_withholds_native_error_output() {
+        let directory = tempfile::tempdir().unwrap();
+        let executable = directory.path().join("concord");
+        fs::write(&executable, b"#!/bin/sh\nprintf 'private-secret-value\\n' >&2\nexit 1\n").unwrap();
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&executable, fs::Permissions::from_mode(0o755)).unwrap();
+
+        let error = validate_concord_staged_profile(&executable).unwrap_err();
+        assert!(error.to_string().contains("native diagnostics withheld"));
+        assert!(!format!("{error:#}").contains("private-secret-value"));
+    }
+
     #[test]
     fn extracts_only_the_core_version_from_multiline_banners() {
         assert_eq!(
