@@ -424,6 +424,19 @@ mod tests {
     use clap::Parser;
 
     #[test]
+    fn preferred_core_config_commands_accept_show_set_and_reset() {
+        assert!(Cli::try_parse_from(["proxyctl", "config", "core"]).is_ok());
+        for core in CoreId::ALL {
+            assert!(
+                Cli::try_parse_from(["proxyctl", "config", "core", core.as_str()]).is_ok(),
+                "CLI rejected preferred core {core}"
+            );
+        }
+        assert!(Cli::try_parse_from(["proxyctl", "config", "core", "unknown"]).is_err());
+        assert!(Cli::try_parse_from(["proxyctl", "config", "reset", "core"]).is_ok());
+    }
+
+    #[test]
     fn use_command_accepts_every_core_in_the_catalog() {
         for core in CoreId::ALL {
             let result = Cli::try_parse_from(["proxyctl", "use", "1", "--core", core.as_str()]);
