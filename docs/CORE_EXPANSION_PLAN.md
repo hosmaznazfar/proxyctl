@@ -56,9 +56,9 @@ Inspect each affected source path immediately before changing it. Make only the 
 ### Phase 2 — Core catalog, install, and version lifecycle
 
 - [x] Review the core ID/catalog, executable paths, release metadata, asset selection, archive extraction, checksums, and version parsing.
-- [ ] Add new cores to the catalog using the same explicit and auditable installation lifecycle.
+- [x] Add new cores to the catalog using the same explicit and auditable installation lifecycle; Concord's Phase 5 catalog entry and installer path are implemented, while further candidates remain deferred.
 - [x] Confirm managed installation is explicitly limited to Linux x86_64 and each current resolver selects its matching Linux x86_64 release asset; unsupported targets fail before download.
-- [ ] Test installation, upgrade, executable validation, and version detection for each added core.
+- [ ] Test installation, upgrade, executable validation, and version detection for each added core; Concord's exact upstream binary and record-backed version still require maintainer operational verification.
 - [x] Require an exact parsed semantic-version match when validating a staged core executable; add regression coverage for prefix collisions and preservation of the previously installed binary.
 - [x] Derive all CLI core-name validators and unknown-core error hints from the authoritative `CoreId` catalog instead of maintaining repeated name lists.
 - [x] Defer stopping an active core until the replacement artifact has passed download, checksum, extraction, and staged-version validation; avoid stopping for no-op or check-only operations. Keep the activation lock held through the atomic rename so a concurrent activation cannot race the replacement.
