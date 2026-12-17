@@ -90,8 +90,9 @@ Implementation sequence:
 ### Phase 4 — Explicit core selection and preference
 
 - [x] Review current CLI selection and activation flow before changing it: `proxyctl use` currently requires explicit `--core`; activation receives a concrete `CoreId`, checks node compatibility, and does not resolve or change preferences. `proxyctl cores` reports installed versions; `proxyctl status` reports the active session core. Compatibility remains node-specific and is already available through `proxyctl check`.
-- [ ] Preserve explicit `--core` selection and current behavior when no preference exists.
+- [x] Preserve explicit `--core` selection and current behavior when no preference exists: explicit selection overrides the saved preference; without an explicit core or saved preference, the command explains how to configure one.
 - [x] Add a separate private `preferred-core.json` preference store, independent of listener settings; validate the selected core against its installed executable before saving, write atomically with restrictive permissions, and fail closed on malformed or unknown values. Maintainer reports the focused storage tests passed (2/2).
+- [x] Make `proxyctl use <node>` resolve the saved preference only when `--core` is omitted; explicit `--core` overrides it without changing the saved preference. If the saved core is no longer installed, fail with setup/change/reset guidance and never fall back. Focused selection tests passed (4/4).
 - [ ] Make list/show/status output clear about installed, selected, preferred, and compatible cores.
 - [ ] Never silently change the preferred or active core because another core scores better.
 
@@ -143,6 +144,21 @@ Concord is the first Rust-based runtime candidate for implementation, subject to
 
 The separate `proxyctl-ui` repository is intentionally out of scope until the backend/core work above is complete and accepted. Backend interfaces should remain suitable for a future UI, but do not add UI dependencies or frontend work during these phases.
 
+### Deferred — test-suite organization
+
+This work is intentionally postponed until **all planned core-expansion phases are complete, every new core selected for implementation is integrated, and the resulting core set has passed its operational validation**. Do not reorganize tests during the active backend/core implementation phases.
+
+After that gate:
+
+- [ ] Inventory the existing tests and classify each as a unit test or an integration test based on the boundary it verifies.
+- [ ] Establish a consistent `tests/` layout for integration tests, grouped by domain/workflow (for example CLI, core lifecycle, import, runtime, and shell behavior).
+- [ ] Keep implementation-focused unit tests close to the source module when they need private access; do not make internal APIs public solely to relocate tests.
+- [ ] Move tests in small, reviewable groups, preserving test names, fixtures, assertions, and coverage; avoid changing production behavior as part of this cleanup.
+- [ ] Add or retain end-to-end integration coverage for important user-facing workflows, especially core preference/configuration, selection, activation, stop, and compatibility reporting.
+- [ ] Run focused tests after each move and the complete formatting, all-target/all-feature test, strict Clippy, release build, and diff checks at completion.
+
+**Acceptance:** unit and integration test responsibilities are clearly separated and documented; coverage and behavior are preserved; the complete local verification suite passes. This is a maintainability-only follow-up, not a prerequisite for implementing or validating the planned cores.
+
 ## Incremental commit and verification process
 
 For every phase:
@@ -180,8 +196,8 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 | 2026-12-16 | Phase 3 | Added a sanitized three-adapter compatibility matrix; reviewed remaining compatibility diagnostics and `proxyctl check` output paths, finding no further actionable reporting or raw-option leakage issue | `1238efdd`, `e40e5dea` | Maintainer reports focused matrix test passed; static source review only for the reporting/diagnostic follow-up |
 | 2026-12-16 | Phase 3 | Completed the current-core capability-fixture and selection-safety review; existing tests cover protocol/feature-specific support boundaries, and current activation has no implicit compatibility-based core switching | `99d3aa94` | Static source review; full Phase 3 acceptance checks pending |
 | 2026-12-17 | Phase 4 | Added a separate, private preferred-core store with installed-core validation, atomic writes, restrictive permissions, fail-closed parsing, and focused round-trip/reset/corruption tests | `a29c2b85`, `0afd34c5`, `d3b77c6` | Maintainer reports `cargo test --lib core_preference -- --nocapture`: 2 passed; `cargo fmt --all` completed and formatting change committed |
-| 2026-12-17 | Phase 4 | Exposed optional `use --core`, separated CLI argument coverage by command, tightened `config core` parser rejection cases, and extracted/tested explicit-over-preferred core resolution | `bef2ffe`, `19ee1f1`, `81aaad2`, `835054ff`, `fb57b5cb`, `707a6299` | Focused local verification pending |
+| 2026-12-17 | Phase 4 | Exposed optional `use --core`, separated CLI argument coverage by command, tightened `config core` parser rejection cases, and extracted/tested explicit-over-preferred core resolution | `bef2ffe`, `19ee1f1`, `81aaad2`, `835054ff`, `fb57b5cb`, `707a6299` | Maintainer reports focused selection, optional-core parser, and config parser tests all passed |
 
 ## Current next action
 
-The Phase 2 lifecycle baseline for the currently supported three cores has passed source review and local verification. New-core catalog entries remain intentionally pending candidate selection and a candidate-specific asset/install audit. The compatibility diagnostic and per-node reporting reviews are complete for the current three adapters; the sanitized status matrix passes, and the maintainer reports all Phase 3 acceptance checks passed. Phase 3 is accepted. The Phase 4 read-only audit confirms `proxyctl use` requires `--core`, activation validates the chosen core against the selected node, `proxyctl cores` reports installation/version state, and `proxyctl status` reports the active core. There is no persisted core preference or implicit switching. The preferred-core store and CLI integration are implemented. The CLI parser tests now cover `config core` show/set/reset, optional `use --core`, and invalid argument forms; focused handler tests cover explicit override, preference selection, missing preference, and invalid explicit values. Next, run the focused Phase 4 tests locally, inspect the resulting diff, then continue with the unavailable-preference and end-to-end CLI behavior audit. Keep the listener settings file and reset semantics independent.
+The Phase 2 lifecycle baseline for the currently supported three cores has passed source review and local verification. New-core catalog entries remain intentionally pending candidate selection and a candidate-specific asset/install audit. The compatibility diagnostic and per-node reporting reviews are complete for the current three adapters; the sanitized status matrix passes, and the maintainer reports all Phase 3 acceptance checks passed. Phase 3 is accepted. The Phase 4 read-only audit confirms `proxyctl use` requires `--core`, activation validates the chosen core against the selected node, `proxyctl cores` reports installation/version state, and `proxyctl status` reports the active core. There is no persisted core preference or implicit switching. The preferred-core store and CLI integration are implemented. The CLI parser tests cover `config core` show/set/reset, optional `use --core`, and invalid argument forms; focused handler tests cover explicit override, preference selection, missing preference, and invalid explicit values. The maintainer reports all focused Phase 4 tests passed. Next, inspect the current diff and continue with the unavailable-preference and config set/show/reset behavioral audit, including the installed-core requirement. Keep the listener settings file and reset semantics independent. Test-suite reorganization is explicitly deferred until all planned phases and selected new-core implementations are complete and operationally validated.
