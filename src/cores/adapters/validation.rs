@@ -183,6 +183,7 @@ mod tests {
             (CoreId::SingBox, vec!["check", "-c"]),
             (CoreId::Xray, vec!["run", "-test", "-c"]),
             (CoreId::Mihomo, vec!["-t", "-f"]),
+            (CoreId::Concord, vec!["-t", "-c"]),
         ];
 
         for (core, expected_prefix) in cases {
