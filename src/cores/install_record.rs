@@ -34,12 +34,16 @@ pub fn save(core: CoreId, version: &str, executable: &Path) -> anyhow::Result<()
 
 /// Return the recorded version only when the installed executable still matches its digest.
 pub fn installed_version(core: CoreId) -> anyhow::Result<String> {
-    let executable = core_binary_path(core)?;
+    installed_version_at(core, &core_binary_path(core)?)
+}
+
+/// Return the recorded version for an explicit managed executable path.
+pub fn installed_version_at(core: CoreId, executable: &Path) -> anyhow::Result<String> {
     let record_path = executable
         .parent()
         .context("managed core executable has no parent directory")?
         .join(RECORD_FILE);
-    verified_version_from_paths(&record_path, &executable)
+    verified_version_from_paths(&record_path, executable)
 }
 
 fn verified_version_from_paths(record_path: &Path, executable: &Path) -> anyhow::Result<String> {
