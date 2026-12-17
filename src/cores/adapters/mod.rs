@@ -1,5 +1,6 @@
 //! Core-independent adapter contract and dispatch.
 mod benchmark_batch;
+mod concord;
 mod contract;
 mod mihomo;
 mod shared;
@@ -65,6 +66,7 @@ pub fn adapter(core: CoreId) -> &'static dyn CoreAdapter {
         CoreId::SingBox => &sing_box::SingBoxAdapter,
         CoreId::Xray => &xray::XrayAdapter,
         CoreId::Mihomo => &mihomo::MihomoAdapter,
+        CoreId::Concord => &concord::ConcordAdapter,
     }
 }
 
