@@ -146,9 +146,12 @@ impl CoreAdapter for ConcordAdapter {
                 "Concord adapter currently supports only VLESS outbounds",
             );
         }
-        if node.option_entries.iter().any(|entry| {
-            !ALLOWED_OPTIONS.contains(&entry.key.as_str())
-        }) {
+        if node.options.keys().any(|key| !ALLOWED_OPTIONS.contains(&key.as_str()))
+            || node
+                .option_entries
+                .iter()
+                .any(|entry| !ALLOWED_OPTIONS.contains(&entry.key.as_str()))
+        {
             return Compatibility::unsupported(
                 "Concord adapter does not implement one or more supplied VLESS options",
             );
