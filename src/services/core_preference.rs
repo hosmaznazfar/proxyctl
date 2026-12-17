@@ -32,11 +32,20 @@ pub fn preferred_core() -> anyhow::Result<Option<CoreId>> {
 
 /// Save a preferred core only when its managed executable is installed.
 pub fn set_preferred_core(core: CoreId) -> anyhow::Result<()> {
+    let executable = crate::cores::core_binary_path(core)?;
+    set_preferred_core_at_path(&preference_path()?, core, &executable)
+}
+
+fn set_preferred_core_at_path(
+    path: &Path,
+    core: CoreId,
+    executable: &Path,
+) -> anyhow::Result<()> {
     ensure!(
-        crate::cores::core_binary_path(core)?.is_file(),
+        executable.is_file(),
         "{core} is not installed by Proxyctl; run 'proxyctl setup --core {core}' first"
     );
-    save_to_path(&preference_path()?, core)
+    save_to_path(path, core)
 }
 
 /// Clear the preferred core without affecting other Proxyctl settings.
@@ -117,6 +126,35 @@ mod tests {
         reset_path(&path).unwrap();
         reset_path(&path).unwrap();
         assert_eq!(load_from_path(&path).unwrap(), None);
+    }
+
+    #[test]
+    fn setting_requires_an_installed_executable_and_preserves_existing_value() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join(PREFERENCE_FILE);
+        let installed = directory.path().join("xray");
+        fs::write(&installed, b"test executable").unwrap();
+
+        set_preferred_core_at_path(&path, CoreId::Xray, &installed).unwrap();
+        assert_eq!(load_from_path(&path).unwrap(), Some(CoreId::Xray));
+
+        let missing = directory.path().join("mihomo");
+        let error = set_preferred_core_at_path(&path, CoreId::Mihomo, &missing).unwrap_err();
+        assert!(error.to_string().contains("not installed by Proxyctl"));
+        assert_eq!(load_from_path(&path).unwrap(), Some(CoreId::Xray));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn saved_preference_uses_private_file_and_directory_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("private").join(PREFERENCE_FILE);
+        save_to_path(&path, CoreId::Xray).unwrap();
+
+        assert_eq!(fs::metadata(path.parent().unwrap()).unwrap().permissions().mode() & 0o777, 0o700);
+        assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
     }
 
     #[test]
