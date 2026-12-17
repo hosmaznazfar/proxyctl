@@ -98,6 +98,11 @@ pub(super) enum NodesCommand {
 
 #[derive(Debug, Subcommand)]
 pub(super) enum ConfigAction {
+    /// Show or set the preferred managed runtime core.
+    Core {
+        #[arg(value_parser = crate::cores::CoreId::cli_value_parser())]
+        core: Option<String>,
+    },
     /// Show or set the persistent TUN address-family preference.
     TunFamily {
         #[arg(value_parser = ["auto", "ipv4", "ipv6", "dual-stack"])]
@@ -111,7 +116,7 @@ pub(super) enum ConfigAction {
     },
     /// Restore a setting to its built-in default.
     Reset {
-        #[arg(value_parser = ["listen-port", "tun-family"])]
+        #[arg(value_parser = ["listen-port", "tun-family", "core"])]
         key: String,
     },
     /// Configure table profiles used by show and report.
