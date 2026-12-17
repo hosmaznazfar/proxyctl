@@ -305,6 +305,7 @@ fn structured_and_mihomo_imports_are_checked_against_every_adapter() {
                         "ws.fixture.invalid"
                     );
                 }
+                _ => unreachable!("fixture loop only covers the three legacy cores"),
             }
         }
     }
@@ -351,6 +352,7 @@ fn protocol_specific_structured_fields_survive_normalization_and_adapter_generat
             CoreId::SingBox => assert_eq!(config["outbounds"][0]["plugin"], "v2ray-plugin"),
             CoreId::Mihomo => assert_eq!(config["proxies"][0]["plugin"], "v2ray-plugin"),
             CoreId::Xray => unreachable!(),
+            _ => unreachable!("fixture loop only covers the three legacy cores"),
         }
     }
     let hy2 = structured::parse_profile(sing_box_hy2).unwrap().remove(0);
@@ -362,6 +364,7 @@ fn protocol_specific_structured_fields_survive_normalization_and_adapter_generat
             CoreId::SingBox => assert_eq!(config["outbounds"][0]["obfs"]["type"], "salamander"),
             CoreId::Mihomo => assert_eq!(config["proxies"][0]["obfs"], "salamander"),
             CoreId::Xray => unreachable!(),
+            _ => unreachable!("fixture loop only covers the three legacy cores"),
         }
     }
     let vmess = mihomo::parse_profile(mihomo_vmess).unwrap().remove(0);
@@ -390,6 +393,7 @@ fn protocol_specific_structured_fields_survive_normalization_and_adapter_generat
                 assert_eq!(config["proxies"][0]["alterId"], 3);
                 assert_eq!(config["proxies"][0]["cipher"], "aes-128-gcm");
             }
+            _ => unreachable!("fixture loop only covers the three legacy cores"),
         }
     }
     let mihomo_ss = mihomo::parse_profile(mihomo_ss).unwrap().remove(0);
@@ -401,6 +405,7 @@ fn protocol_specific_structured_fields_survive_normalization_and_adapter_generat
             CoreId::SingBox => assert_eq!(config["outbounds"][0]["plugin"], "obfs-local"),
             CoreId::Mihomo => assert_eq!(config["proxies"][0]["plugin"], "obfs"),
             CoreId::Xray => unreachable!(),
+            _ => unreachable!("fixture loop only covers the three legacy cores"),
         }
     }
 }
