@@ -235,6 +235,8 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 | 2026-12-17 | Phase 5 | Selected a fail-closed installer-owned version record for Concord: exact SemVer release tag plus extracted executable SHA-256, with native staged-profile validation and hash verification on later version reads | — | Design decision only; implementation and failure-mode tests pending |
 | 2026-12-17 | Phase 5 | Updated core release-tag parsing to validate full SemVer, including build metadata such as Concord's `0.1.0+3`; added valid build/prerelease and invalid-tag regressions | `7c3e4184` | Focused local release-tag tests pending |
 | 2026-12-17 | Phase 5 | Added a generic staged-executable validation callback while preserving existing exact-version validation; a regression proves failed custom validation never invokes the lifecycle hook or replaces the prior binary | `28ed1492` | Focused local installer tests pending |
+| 2026-12-17 | Phase 5 | Added a private digest-backed release-record module that stores SemVer plus the installed executable SHA-256, streams file hashing, verifies the digest before reporting a version, and fails closed on malformed/mismatched records | `6750b6dd` | Focused local release-record tests pending |
+| 2026-12-17 | Phase 5 | Registered the digest-backed managed release-record module for use by the core installer | `6ae7a7a1` | Formatting and focused compile/tests pending |
 
 ## Current next action
 
