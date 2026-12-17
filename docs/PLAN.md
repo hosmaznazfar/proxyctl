@@ -4,7 +4,7 @@
 
 ## Current approved workstream: multi-core expansion
 
-The next backend workstream is the incremental expansion of the existing core architecture to additional Rust-based runtimes, beginning with a focused extensibility phase and then evaluating Concord. The separate `proxyctl-ui` application is deferred until the core/backend phases and their validation are complete.
+The active backend workstream is Phase 4 of the incremental core-expansion plan: finishing preferred-core behavior and its CLI verification before evaluating additional Rust-based runtimes, beginning with Concord. The separate `proxyctl-ui` application is deferred until the core/backend phases and their validation are complete.
 
 See [Core Expansion Plan](CORE_EXPANSION_PLAN.md) for the approved architecture decisions, phase sequence, acceptance criteria, safety invariants, and per-commit progress log. Importer parsing remains core-neutral. The 1.0.0 importer crates have been published, and Proxyctl consumes `proxy-import` and its direct share-link test dependency from crates.io. The migration is complete: all 12 importer crates resolve from the registry, local sibling-repository path dependencies are removed, and the maintainer reports the full local verification suite, including strict Clippy, passed.
 
