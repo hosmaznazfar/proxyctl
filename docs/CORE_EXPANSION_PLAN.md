@@ -208,6 +208,8 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 
 | Date | Phase | Change | Commit | Verification |
 |---|---|---|---|---|
+| 2026-12-17 | Phase 5 | Added a lifecycle regression proving the digest-backed `0.1.0+3` release record written for the staged bytes still verifies after those exact bytes are atomically renamed into the Concord executable path | `1a5c85e4` | Focused lifecycle test pending |
+| 2026-12-17 | Phase 5 | Simplified the release-record fixture to opaque executable bytes because this regression verifies digest identity and atomic replacement, not process execution | `fbeda049` | Focused lifecycle test pending |
 | 2026-12-17 | Phase 5 | Added a crate-private path-scoped release-record writer so the staged replacement lifecycle can be tested against a temporary executable/record pair without touching the maintainer's real managed-core directory | `8f13eea1` | Focused install-record/lifecycle tests pending |
 | 2026-12-17 | Phase 5 | Set Concord's generated profile log level to `warning` so runtime warnings/errors remain available to Proxyctl diagnostics without enabling verbose debug logging | `07f974d8` | Focused adapter test pending |
 | 2026-12-17 | Phase 5 | Made the generated first-outbound name owned before moving the proxy array into the serialized Concord profile, avoiding a borrow/move conflict in the config builder | `197030cb` | Compile and adapter tests pending |
