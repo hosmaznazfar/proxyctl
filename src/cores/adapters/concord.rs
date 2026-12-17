@@ -374,7 +374,7 @@ mod tests {
         let compatibility = ConcordAdapter.compatibility(&node);
         assert_eq!(compatibility.status, super::super::CompatibilityStatus::Unsupported);
         let reason = compatibility.reason.unwrap();
-        assert!(!reason.contains("secret-fingerprint"));
+        assert!(!reason.contains("chrome"));
 
         let mut stored_node = node;
         stored_node.option_entries.clear();
@@ -385,7 +385,7 @@ mod tests {
         );
 
         let invalid = parse_proxy_url(
-            "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&fp=not-a-valid-fingerprint",
+            "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=none&sni=example.com",
         )
         .unwrap();
         assert_eq!(
