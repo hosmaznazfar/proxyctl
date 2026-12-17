@@ -26,7 +26,7 @@ import-mobile-ha-tunnel = ["import-mobile-cleartext", "proxy-import/mobile-ha-tu
 import-structured = ["import-sing-box", "import-xray", "import-sip008"]
 
 [dependencies]
-proxy-import = { path = "../proxy-importers/crates/proxy-import", version = "1.0.0", default-features = false }
+proxy-import = { version = "1.0.0", default-features = false }
 anyhow = "1.0.104"
 base64 = "0.23.1"
 clap = { version = "4.6.7", features = ["derive"] }
@@ -48,5 +48,5 @@ tar = "0.4"
 zip = { version = "9.5", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
-proxy-import-share-link = { path = "../proxy-importers/crates/proxy-import-share-link", version = "1.0.0" }
+proxy-import-share-link = "1.0.0"
 rustls = { version = "0.23.46", default-features = false, features = ["ring", "std"] }
