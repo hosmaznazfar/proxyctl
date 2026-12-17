@@ -91,7 +91,7 @@ Implementation sequence:
 
 - [x] Review current CLI selection and activation flow before changing it: `proxyctl use` currently requires explicit `--core`; activation receives a concrete `CoreId`, checks node compatibility, and does not resolve or change preferences. `proxyctl cores` reports installed versions; `proxyctl status` reports the active session core. Compatibility remains node-specific and is already available through `proxyctl check`.
 - [ ] Preserve explicit `--core` selection and current behavior when no preference exists.
-- [x] Add a separate private `preferred-core.json` preference store, independent of listener settings; validate the selected core against its installed executable before saving, write atomically with restrictive permissions, and fail closed on malformed or unknown values. Focused storage tests pass.
+- [x] Add a separate private `preferred-core.json` preference store, independent of listener settings; validate the selected core against its installed executable before saving, write atomically with restrictive permissions, and fail closed on malformed or unknown values. Maintainer reports the focused storage tests passed (2/2).
 - [ ] Make list/show/status output clear about installed, selected, preferred, and compatible cores.
 - [ ] Never silently change the preferred or active core because another core scores better.
 
