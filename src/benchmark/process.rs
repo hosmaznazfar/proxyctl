@@ -636,7 +636,8 @@ exec sleep 30
                     assert_eq!(document["bind-address"], "127.0.0.1");
                     assert!(document.get("listeners").is_none());
                 }
-            }
+                            _ => unreachable!("test only exercises the explicitly listed core variants"),
+}
         }
     }
 
@@ -660,7 +661,8 @@ exec sleep 30
                 CoreId::SingBox => assert_eq!(document["inbounds"][0]["type"], "socks"),
                 CoreId::Xray => assert_eq!(document["inbounds"][0]["protocol"], "mixed"),
                 CoreId::Mihomo => assert!(document.get("listeners").is_some()),
-            }
+                            _ => unreachable!("test only exercises the explicitly listed core variants"),
+}
         }
     }
 
