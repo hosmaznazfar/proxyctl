@@ -5,6 +5,7 @@ mod xray;
 use super::archive::ArchiveFormat;
 use crate::cores::CoreId;
 use anyhow::bail;
+use semver::Version;
 
 pub struct CoreAsset {
     pub name: String,
@@ -19,12 +20,25 @@ pub fn resolve(core: CoreId, tag: &str) -> anyhow::Result<CoreAsset> {
 }
 pub fn version_from_tag(tag: &str) -> anyhow::Result<&str> {
     let version = tag.strip_prefix('v').unwrap_or(tag);
-    if version.is_empty()
-        || !version
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
-    {
-        bail!("upstream release tag has an unsupported version format");
-    }
+    Version::parse(version)
+        .map_err(|_| anyhow::anyhow!("upstream release tag has an unsupported version format"))?;
     Ok(version)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::version_from_tag;
+
+    #[test]
+    fn accepts_semver_build_metadata_in_release_tags() {
+        assert_eq!(version_from_tag("v0.1.0+3").unwrap(), "0.1.0+3");
+        assert_eq!(version_from_tag("v1.2.3-alpha.1+build.7").unwrap(), "1.2.3-alpha.1+build.7");
+    }
+
+    #[test]
+    fn rejects_non_semver_release_tags() {
+        for tag in ["", "v", "latest", "v1.2", "v1.2.3+bad metadata"] {
+            assert!(version_from_tag(tag).is_err(), "{tag}");
+        }
+    }
 }
