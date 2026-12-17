@@ -119,6 +119,8 @@ mod tests {
     fn preference_round_trips_and_reset_is_idempotent() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join(PREFERENCE_FILE);
+        let listener_settings = directory.path().join("config.json");
+        fs::write(&listener_settings, br#"{"listen_port":10909}"#).unwrap();
 
         assert_eq!(load_from_path(&path).unwrap(), None);
         save_to_path(&path, CoreId::Mihomo).unwrap();
@@ -126,6 +128,10 @@ mod tests {
         reset_path(&path).unwrap();
         reset_path(&path).unwrap();
         assert_eq!(load_from_path(&path).unwrap(), None);
+        assert_eq!(
+            fs::read(&listener_settings).unwrap(),
+            br#"{"listen_port":10909}"#
+        );
     }
 
     #[test]
