@@ -146,6 +146,11 @@ impl CoreAdapter for ConcordAdapter {
     }
 
     fn compatibility(&self, node: &ProxyNode) -> Compatibility {
+        // Preserve the shared invalid-vs-unsupported distinction before applying this
+        // adapter's narrower serialization allowlist.
+        if let Err(compatibility) = validate_for_core(&CAPABILITIES, node) {
+            return compatibility;
+        }
         if node.protocol != Protocol::Vless {
             return Compatibility::unsupported(
                 "Concord adapter currently supports only VLESS outbounds",
@@ -161,10 +166,7 @@ impl CoreAdapter for ConcordAdapter {
                 "Concord adapter does not implement one or more supplied VLESS options",
             );
         }
-        match validate_for_core(&CAPABILITIES, node) {
-            Ok(()) => Compatibility::supported(),
-            Err(compatibility) => compatibility,
-        }
+        Compatibility::supported()
     }
 
     fn generate_config(&self, node: &ProxyNode) -> anyhow::Result<GeneratedConfig> {
@@ -366,7 +368,7 @@ mod tests {
     #[test]
     fn unsupported_options_are_not_silently_discarded_or_echoed() {
         let node = parse_proxy_url(
-            "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&fp=secret-fingerprint",
+            "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&fp=chrome",
         )
         .unwrap();
         let compatibility = ConcordAdapter.compatibility(&node);
@@ -380,6 +382,16 @@ mod tests {
             ConcordAdapter.compatibility(&stored_node).status,
             super::super::CompatibilityStatus::Unsupported,
             "the normalized option map must be checked even without ordered source entries"
+        );
+
+        let invalid = parse_proxy_url(
+            "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&fp=not-a-valid-fingerprint",
+        )
+        .unwrap();
+        assert_eq!(
+            ConcordAdapter.compatibility(&invalid).status,
+            super::super::CompatibilityStatus::Invalid,
+            "malformed common node data must remain Invalid rather than being hidden by the adapter allowlist"
         );
     }
 }
