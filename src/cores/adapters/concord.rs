@@ -286,10 +286,33 @@ mod tests {
         assert_eq!(config["bind-address"], "127.0.0.1");
         assert_eq!(config["tun"], Value::Null);
         assert_eq!(config["dns"], Value::Null);
+        assert_eq!(config["routing-mark"], Value::Null);
         assert_eq!(config["proxies"][0]["type"], "vless");
         assert_eq!(config["proxies"][0]["tls"], true);
         assert_eq!(config["proxies"][0]["servername"], "cdn.example.com");
         assert_eq!(config["rules"][0], "MATCH,PROXY");
+    }
+
+    #[test]
+    fn concord_rejects_unimplemented_websocket_transport_and_maps_insecure_tls_explicitly() {
+        let websocket = parse_proxy_url(
+            "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=ws&path=%2Fsocket",
+        )
+        .unwrap();
+        assert_eq!(
+            ConcordAdapter.compatibility(&websocket).status,
+            super::super::CompatibilityStatus::Unsupported
+        );
+
+        let insecure = parse_proxy_url(
+            "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&insecure=1",
+        )
+        .unwrap();
+        let config: Value = serde_json::from_slice(
+            &ConcordAdapter.generate_config(&insecure).unwrap().content,
+        )
+        .unwrap();
+        assert_eq!(config["proxies"][0]["skip-cert-verify"], true);
     }
 
     #[test]
