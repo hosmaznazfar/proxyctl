@@ -295,7 +295,7 @@ mod tests {
         assert_eq!(config["proxies"][0]["type"], "vless");
         assert_eq!(config["proxies"][0]["tls"], true);
         assert_eq!(config["proxies"][0]["servername"], "cdn.example.com");
-        assert_eq!(config["rules"][0], "MATCH,PROXY");
+        assert_eq!(config["rules"][0], "MATCH,proxyctl-route");
     }
 
     #[test]
