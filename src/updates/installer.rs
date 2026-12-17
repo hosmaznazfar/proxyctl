@@ -36,6 +36,35 @@ pub fn replace_executable_with_hook(
     version_argument: &str,
     before_replace: impl FnOnce(&mut dyn FnMut() -> anyhow::Result<()>) -> anyhow::Result<()>,
 ) -> anyhow::Result<()> {
+    replace_executable_with_validator_and_hook(
+        destination,
+        bytes,
+        |staged| {
+            let output = validate_staged_executable(staged, version_argument)?;
+            ensure!(
+                output.status.success(),
+                "staged executable failed its version check"
+            );
+            let version_output = String::from_utf8_lossy(&output.stdout);
+            ensure!(
+                reported_version_matches(&version_output, expected_version),
+                "staged executable version does not match expected release {expected_version}"
+            );
+            Ok(())
+        },
+        before_replace,
+    )
+}
+
+/// Stage an executable, validate it with a caller-owned contract, then run the lifecycle hook
+/// before the atomic replacement. This supports cores whose CLI has no version command while
+/// preserving the same stop/replace serialization used by version-reporting cores.
+pub fn replace_executable_with_validator_and_hook(
+    destination: &Path,
+    bytes: &[u8],
+    validate_staged: impl FnOnce(&Path) -> anyhow::Result<()>,
+    before_replace: impl FnOnce(&mut dyn FnMut() -> anyhow::Result<()>) -> anyhow::Result<()>,
+) -> anyhow::Result<()> {
     let parent = destination
         .parent()
         .context("executable destination has no parent")?;
@@ -63,16 +92,7 @@ pub fn replace_executable_with_hook(
         // file descriptor for it remains open. Close it before version validation.
         drop(file);
 
-        let output = validate_staged_executable(&staged, version_argument)?;
-        ensure!(
-            output.status.success(),
-            "staged executable failed its version check"
-        );
-        let version_output = String::from_utf8_lossy(&output.stdout);
-        ensure!(
-            reported_version_matches(&version_output, expected_version),
-            "staged executable version does not match expected release {expected_version}"
-        );
+        validate_staged(&staged).context("staged executable validation failed")?;
         let mut committed = false;
         {
             let mut replace = || {
@@ -239,6 +259,43 @@ mod tests {
             "a lifecycle hook must not report success without committing the replacement"
         );
         assert!(!skipped_destination.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn custom_staged_validation_runs_before_lifecycle_hook_and_preserves_old_binary() {
+        use std::cell::Cell;
+
+        let directory = tempfile::tempdir().expect("temporary directory");
+        let destination = directory.path().join("managed-core");
+        let current = b"#!/bin/sh\\nprintf 'core version 1.2.3\\n'\\n";
+        replace_executable(&destination, current, "1.2.3", "--version")
+            .expect("initial executable should install");
+
+        let hook_called = Cell::new(false);
+        let invalid = b"#!/bin/sh\\nprintf 'new binary\\n'\\n";
+        assert!(
+            replace_executable_with_validator_and_hook(
+                &destination,
+                invalid,
+                |_staged| anyhow::bail!("native profile check failed"),
+                |_replace| {
+                    hook_called.set(true);
+                    Ok(())
+                },
+            )
+            .is_err()
+        );
+        assert!(!hook_called.get(), "invalid staged binaries must not stop active cores");
+
+        let output = Command::new(&destination)
+            .arg("--version")
+            .output()
+            .expect("previous executable should remain usable");
+        assert_eq!(
+            String::from_utf8_lossy(&output.stdout).trim(),
+            "core version 1.2.3"
+        );
     }
 
     #[cfg(unix)]
