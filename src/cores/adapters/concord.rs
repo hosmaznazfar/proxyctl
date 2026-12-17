@@ -302,5 +302,13 @@ mod tests {
         assert_eq!(compatibility.status, super::super::CompatibilityStatus::Unsupported);
         let reason = compatibility.reason.unwrap();
         assert!(!reason.contains("secret-fingerprint"));
+
+        let mut stored_node = node;
+        stored_node.option_entries.clear();
+        assert_eq!(
+            ConcordAdapter.compatibility(&stored_node).status,
+            super::super::CompatibilityStatus::Unsupported,
+            "the normalized option map must be checked even without ordered source entries"
+        );
     }
 }
