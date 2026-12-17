@@ -216,6 +216,7 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 | 2026-12-17 | Dependency migration | Replaced local path dependencies for `proxy-import` and direct `proxy-import-share-link` dev dependency with crates.io `1.0.0`; verified registry resolution for all 12 published importer crates | `0d3976b4`, `a9b8aac`, `e84e1f19` | Maintainer confirmed migration checks complete, including strict Clippy after moving the test module to the end of `src/cli/handlers.rs` |
 | 2026-12-17 | Phase 4 | Clarified preferred-core state in `proxyctl cores` and both config summaries; stale preferences are visibly marked unavailable. Audited list/show/status semantics to keep active session, compatibility, and benchmark targets distinct | `21a03fb5`, `cb3c9494` | Maintainer reports the focused presentation test and formatting completed |
 | 2026-12-17 | Roadmap | Added a deferred core-priority policy: custom ordered list and opt-in automatic ranking from measured network performance plus relevant host/runtime specifications, with explicit-selection and no-silent-switch safeguards | — | Plan-only; no implementation or behavior change |
+| 2026-12-17 | Phase 4 | Made preferred-core installation validation directly testable; added regressions proving an uninstalled core cannot overwrite an existing preference and saved preference files/directories retain private Unix permissions | `461af93a` | Focused local service tests pending |
 
 ## Current next action
 
