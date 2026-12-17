@@ -117,7 +117,8 @@ impl ConcordAdapter {
             .first()
             .and_then(|proxy| proxy.get("name"))
             .and_then(Value::as_str)
-            .unwrap_or("proxy");
+            .map(str::to_owned)
+            .unwrap_or_else(|| "proxy".to_owned());
         let group_name = if first_name.eq_ignore_ascii_case("proxyctl-route") {
             "proxyctl-default-route"
         } else {
