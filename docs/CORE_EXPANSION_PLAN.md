@@ -237,6 +237,7 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 | 2026-12-17 | Phase 5 | Added a generic staged-executable validation callback while preserving existing exact-version validation; a regression proves failed custom validation never invokes the lifecycle hook or replaces the prior binary | `28ed1492` | Focused local installer tests pending |
 | 2026-12-17 | Phase 5 | Added a private digest-backed release-record module that stores SemVer plus the installed executable SHA-256, streams file hashing, verifies the digest before reporting a version, and fails closed on malformed/mismatched records | `6750b6dd` | Focused local release-record tests pending |
 | 2026-12-17 | Phase 5 | Registered the digest-backed managed release-record module for use by the core installer | `6ae7a7a1` | Formatting and focused compile/tests pending |
+| 2026-12-17 | Phase 5 | Corrected the custom staged-validation regression fixtures to contain real script newlines, and removed the unused release-parser import | `aa1e8151`, `6f1824fd` | Maintainer's first run exposed malformed test fixture bytes; rerun the targeted validation and release-tag tests before proceeding |
 
 ## Current next action
 
