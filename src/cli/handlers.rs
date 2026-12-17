@@ -489,11 +489,16 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
             return Ok(());
         }
         Command::Cores => {
+            let preferred = crate::services::core_preference::preferred_core()?;
             for status in crate::services::cores::inventory()? {
-                match status.version {
-                    Some(version) => println!("{}: installed ({version})", status.core),
-                    None => println!("{}: not installed", status.core),
-                }
+                println!(
+                    "{}",
+                    core_inventory_status_line(
+                        status.core,
+                        status.version.as_deref(),
+                        preferred == Some(status.core),
+                    )
+                );
             }
             return Ok(());
         }
@@ -617,6 +622,12 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
                         "TUN address-family preference: {}",
                         crate::services::tun_config::address_family()?
                     );
+                    let preferred = crate::services::core_preference::preferred_core()?;
+                    let installed = preferred
+                        .map(crate::cores::core_binary_path)
+                        .transpose()?
+                        .is_some_and(|path| path.is_file());
+                    println!("{}", preferred_core_status_line(preferred, installed));
                 }
                 Some(ConfigAction::Set { key, value }) => {
                     anyhow::ensure!(
@@ -651,11 +662,16 @@ pub fn dispatch(cli: Cli) -> anyhow::Result<()> {
                         let core = core.parse::<crate::cores::CoreId>()?;
                         crate::services::core_preference::set_preferred_core(core)?;
                         println!("Saved preferred core: {core}");
-                    } else if let Some(core) = crate::services::core_preference::preferred_core()? {
-                        println!("Preferred core: {core}");
                     } else {
-                        println!("Preferred core: not set.");
-                        println!("Set one with: proxyctl config core <core>");
+                        let preferred = crate::services::core_preference::preferred_core()?;
+                        let installed = preferred
+                            .map(crate::cores::core_binary_path)
+                            .transpose()?
+                            .is_some_and(|path| path.is_file());
+                        println!("{}", preferred_core_status_line(preferred, installed));
+                        if preferred.is_none() {
+                            println!("Set one with: proxyctl config core <core>");
+                        }
                     }
                 }
                 Some(ConfigAction::TunFamily { family }) => {
