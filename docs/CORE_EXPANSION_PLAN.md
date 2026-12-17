@@ -208,6 +208,7 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 
 | Date | Phase | Change | Commit | Verification |
 |---|---|---|---|---|
+| 2026-12-17 | Phase 5 | Made the invalid-node fixture independent of fingerprint-list changes by using SNI while TLS is disabled; the valid-but-unmapped fingerprint fixture remains explicitly unsupported | `b164b25d` | Focused compatibility tests pending |
 | 2026-12-17 | Phase 5 | Preserved Phase 3 compatibility semantics in Concord: shared validation now classifies malformed nodes as `invalid` before the adapter allowlist reports valid-but-unmapped options as `unsupported`; added both regressions | `0563d37d` | Focused compatibility tests pending |
 | 2026-12-17 | Phase 5 | Removed superseded release-version blocker wording from the completed checklist item; the remaining open item is actual upstream-binary/profile validation | `125ab76b` | Documentation consistency review |
 | 2026-12-17 | Phase 5 | Reconciled the Phase 5 checklist: release/version contract, initial conservative adapter/lifecycle integration, and TUN-disabled invariant are implemented; actual upstream-binary validation and end-to-end loopback acceptance remain open | `0b04c7e9` | Source/docs status only; maintainer verification pending |
