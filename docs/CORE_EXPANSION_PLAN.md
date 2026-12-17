@@ -218,6 +218,7 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 | 2026-12-17 | Roadmap | Added a deferred core-priority policy: custom ordered list and opt-in automatic ranking from measured network performance plus relevant host/runtime specifications, with explicit-selection and no-silent-switch safeguards | — | Plan-only; no implementation or behavior change |
 | 2026-12-17 | Phase 4 | Made preferred-core installation validation directly testable; added regressions proving an uninstalled core cannot overwrite an existing preference and saved preference files/directories retain private Unix permissions | `461af93a` | Focused local service tests pending |
 | 2026-12-17 | Phase 4 | Extracted the saved-preference availability guard and added tests for the unavailable-core failure guidance and the installed-core success path; the `use` handler still fails closed without fallback | `c83c0ebd` | Focused local selection tests pending |
+| 2026-12-17 | Phase 4 | Extended the preference reset regression to prove clearing the preferred core leaves the separate listener settings file untouched; reset remains idempotent | `87927f98` | Focused local preference tests pending |
 
 ## Current next action
 
