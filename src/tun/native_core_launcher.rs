@@ -42,6 +42,7 @@ pub fn native_core_arguments(core: CoreId, config: &Path) -> Result<Vec<String>>
         CoreId::Xray => {
             anyhow::bail!("Xray must use its generation-bound external descriptor launcher")
         }
+        CoreId::Concord => anyhow::bail!("Concord does not support TUN activation"),
     }
 }
 
