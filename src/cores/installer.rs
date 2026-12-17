@@ -48,11 +48,14 @@ pub fn install_or_update(
     verify_sha256(&archive, digest).context("upstream archive failed SHA-256 verification")?;
     let binary = extract_binary(&archive, spec.format, core.executable_name())?;
     let destination = core_install_directory(core)?.join(core.executable_name());
+    let version_argument = core
+        .version_argument()
+        .context("this core requires a core-specific staged validation strategy")?;
     replace_executable_with_hook(
         &destination,
         &binary,
         version,
-        core.version_argument(),
+        version_argument,
         before_replace,
     )
     .with_context(|| format!("could not install verified {core} executable"))?;
@@ -61,8 +64,11 @@ pub fn install_or_update(
 }
 
 pub fn current_version(core: CoreId, path: &std::path::Path) -> anyhow::Result<String> {
+    let Some(version_argument) = core.version_argument() else {
+        return crate::cores::install_record::installed_version(core);
+    };
     let mut command = std::process::Command::new(path);
-    command.arg(core.version_argument());
+    command.arg(version_argument);
     let output = crate::process::run_bounded_command(
         command,
         &format!("could not query installed {core} version"),
