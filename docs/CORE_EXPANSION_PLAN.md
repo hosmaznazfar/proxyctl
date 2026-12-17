@@ -114,18 +114,28 @@ This is a later feature, not part of the current Phase 4 acceptance. Keep the ex
 
 **Acceptance:** custom and automatic policies are opt-in, explainable, deterministic, and benchmark-evidence-based; explicit user choices remain authoritative; compatibility and installation are hard gates; no hidden active-session switching or fallback occurs.
 
-### Phase 5 — Concord integration
+### Phase 5 — Concord evaluation and integration
 
-Concord is the first Rust-based runtime candidate for implementation, subject to a fresh upstream source/license/release review before code is added.
+Concord's identity is confirmed as [concord-net/concord](https://github.com/concord-net/concord), a Rust runtime that reads Clash profiles. Do not confuse it with unrelated projects also named Concord.
 
-- [ ] Verify the exact upstream project, license, supported platforms, release artifacts, config schema, and current maintenance state.
-- [ ] Map Proxyctl's normalized model to Concord's native configuration without pretending full Mihomo/Clash parity.
-- [ ] Document unsupported Clash options and profile features.
-- [ ] Implement its adapter, capability profile, install metadata, launch/validation handling, and ordinary loopback activation.
+**Upstream audit (2026-12-17):**
+
+- [x] Confirmed the upstream repository is public, active (not archived), and maintained on its `main` branch.
+- [x] Confirmed the upstream license is GPL-3.0-or-later. Keep Concord as a separately installed executable; do not link Concord crates into Proxyctl or bundle its binary in Proxyctl distributions without a separate license/compliance review.
+- [x] Confirmed upstream Rust toolchain 1.100.0 and edition 2024; this matches Proxyctl's current Rust 1.100 MSRV at the toolchain level.
+- [x] Confirmed the latest stable release observed is tag `v0.1.0+3` (release name `0.1.0`, published 2026-12-16). Linux x86_64 is provided as a glibc executable and a tar.gz archive; the archive includes the Tailscale library, which is not required for ordinary standalone proxy profiles. SHA-256 asset digests are published. Upstream states that binaries are unsigned.
+- [x] Confirmed the Linux release target is `x86_64-unknown-linux-gnu`; this matches the current managed-installer platform gate, but requires glibc. The user's CachyOS target is glibc-based.
+- [x] Confirmed the standalone process contract: `concord run -c <profile>`; validation is `concord -t -c <profile>`, returning JSON warnings or an error. The profile is a Clash YAML configuration; JSON is a YAML 1.2 subset, so the existing Mihomo-style JSON generation is a candidate representation, not yet validated against Concord.
+- [x] Reviewed upstream compatibility documentation: Concord intentionally differs from Mihomo in several areas and reports unsupported/changed inputs with structured warnings. A Concord capability profile must be independently evidenced; do not copy the Mihomo capability table.
+- [ ] Verify generated Proxyctl single-node configurations against the exact Concord release and audit every retained normalized option before declaring protocol support.
+- [ ] Resolve the release/version contract before enabling managed installation. The observed release tag contains SemVer build metadata (`+3`), which the current `version_from_tag` parser rejects. More importantly, Concord's standalone CLI has no version-reporting command: its entry point handles `-t` and `run`, and otherwise expects an embedded-process session token. Its package build version is `0.1.0`, which does not identify the release build suffix. Do not weaken Proxyctl's exact staged-version validation or guess the installed version. Obtain a reliable upstream version/build identifier or design and test a robust installer-owned version record before integration.
+- [ ] Implement its adapter, independent capability profile, install metadata, launch/validation handling, and ordinary loopback activation only after the version contract and config mapping are resolved.
 - [ ] Add sanitized fixtures and native config validation against the exact supported release.
 - [ ] Keep TUN disabled until a separate TUN-specific audit and host validation pass.
 
-**Acceptance:** supported nodes validate and activate through the loopback endpoint; unsupported features are reported; existing cores remain unaffected.
+**Current decision:** Concord remains a promising candidate, but managed integration is blocked by its current version-reporting/release-tag contract. No production code is changed in this audit. Preserve the existing three cores and exact-version installer safety while the blocker is resolved.
+
+**Acceptance:** supported nodes validate and activate through the loopback endpoint; unsupported features are reported; Concord's installed version is reliably verified; existing cores remain unaffected; TUN remains disabled.
 
 ### Phase 6 — meow-rs evaluation and possible integration
 
@@ -220,6 +230,7 @@ No GitHub Actions/CI or `gh` automation is to be introduced. Local verification 
 | 2026-12-17 | Phase 4 | Extracted the saved-preference availability guard and added tests for the unavailable-core failure guidance and the installed-core success path; the `use` handler still fails closed without fallback | `c83c0ebd` | Focused local selection tests pending |
 | 2026-12-17 | Phase 4 | Extended the preference reset regression to prove clearing the preferred core leaves the separate listener settings file untouched; reset remains idempotent | `87927f98` | Focused local preference tests pending |
 | 2026-12-17 | Phase 4 | Completed preferred-core validation, stale-preference failure, reset-isolation, CLI parser, and presentation regressions; maintainer reports tests, formatting, and push completed | `461af93a`, `c83c0ebd`, `87927f98`, `c595c430` | Maintainer-confirmed local tests and formatting passed; Phase 4 accepted |
+| 2026-12-17 | Phase 5 | Audited `concord-net/concord`: GPL-3.0-or-later, Rust 1.100, Linux glibc x86_64 release assets and SHA-256 metadata, Clash-profile CLI/validation contract, and compatibility differences. Found release tag `v0.1.0+3` rejected by current tag parser and no standalone version command/build identifier | — | Static upstream/repository audit only; no Proxyctl code changed; integration held pending reliable exact-version identification and config fixtures |
 
 ## Current next action
 
