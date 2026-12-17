@@ -98,6 +98,10 @@ mod tun_mark_tests {
             super::adapter(crate::cores::CoreId::Mihomo).tun_attachment_mode(),
             TunAttachmentMode::NativeDeviceCreation
         );
+        assert_eq!(
+            super::adapter(crate::cores::CoreId::Concord).tun_attachment_mode(),
+            TunAttachmentMode::Unsupported
+        );
     }
 
     #[test]
