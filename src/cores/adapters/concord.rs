@@ -299,6 +299,21 @@ mod tests {
     }
 
     #[test]
+    fn generated_selection_group_avoids_a_node_name_collision() {
+        let node = parse_proxy_url(
+            "vless://11111111-1111-4111-8111-111111111111@example.com:443#proxyctl-route",
+        )
+        .unwrap();
+        let config: Value = serde_json::from_slice(
+            &ConcordAdapter.generate_config(&node).unwrap().content,
+        )
+        .unwrap();
+        assert_eq!(config["proxies"][0]["name"], "proxyctl-route");
+        assert_eq!(config["proxy-groups"][0]["name"], "proxyctl-default-route");
+        assert_eq!(config["rules"][0], "MATCH,proxyctl-default-route");
+    }
+
+    #[test]
     fn benchmark_batch_uses_named_loopback_mixed_listeners() {
         let node = parse_proxy_url(
             "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls",
