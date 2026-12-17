@@ -152,7 +152,8 @@ fn benchmark_configs_bind_only_to_loopback_for_each_core() {
                 assert_eq!(document["bind-address"], "127.0.0.1");
                 assert_eq!(document["allow-lan"], false);
             }
-        }
+                    _ => unreachable!("test only exercises the explicitly listed core variants"),
+}
     }
 }
 
@@ -187,7 +188,8 @@ fn activation_configs_share_one_loopback_port_for_socks5_and_http() {
                 assert!(document.get("port").is_none());
                 assert!(document.get("socks-port").is_none());
             }
-        }
+                    _ => unreachable!("test only exercises the explicitly listed core variants"),
+}
     }
 }
 
@@ -245,7 +247,8 @@ fn tun_activation_configs_apply_outbound_mark_for_each_supported_core() {
                 assert_eq!(document["tun"]["auto-detect-interface"], true);
                 assert_eq!(document["routing-mark"], mark.value());
             }
-        }
+                    _ => unreachable!("test only exercises the explicitly listed core variants"),
+}
     }
 }
 
@@ -297,7 +300,8 @@ fn tun_configs_include_only_the_selected_address_families_for_all_cores() {
                     );
                     assert_eq!(document["ipv6"], true);
                 }
-            }
+                            _ => unreachable!("test only exercises the explicitly listed core variants"),
+}
         }
     }
 }
@@ -567,7 +571,8 @@ fn vless_encryption_is_preserved_only_by_cores_with_native_support() {
             }
             CoreId::Mihomo => &document["proxies"][0]["encryption"],
             CoreId::SingBox => unreachable!(),
-        };
+                    _ => unreachable!("test only exercises the explicitly listed core variants"),
+};
         assert_eq!(mapped, encryption, "{core}");
         match core {
             CoreId::Xray => {
@@ -591,7 +596,8 @@ fn vless_encryption_is_preserved_only_by_cores_with_native_support() {
                 assert_eq!(reality["short-id"], "f4d2522dc36529d1");
             }
             CoreId::SingBox => unreachable!(),
-        }
+                    _ => unreachable!("test only exercises the explicitly listed core variants"),
+}
     }
 }
 
@@ -618,7 +624,8 @@ fn vless_encryption_none_is_preserved_or_uses_native_default() {
             }
             CoreId::Mihomo => &document["proxies"][0]["encryption"],
             CoreId::SingBox => unreachable!(),
-        };
+                    _ => unreachable!("test only exercises the explicitly listed core variants"),
+};
         assert_eq!(mapped, "none", "{core}");
     }
 }
