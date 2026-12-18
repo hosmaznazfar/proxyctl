@@ -66,7 +66,7 @@ const CAPABILITIES: CoreCapabilities = CoreCapabilities {
     verify_peer_cert_by_name: false,
 };
 
-const ALLOWED_OPTIONS: &[&str] = &[
+const VLESS_ALLOWED_OPTIONS: &[&str] = &[
     "security",
     "tls",
     "sni",
@@ -76,6 +76,53 @@ const ALLOWED_OPTIONS: &[&str] = &[
     "encryption",
     "headerType",
 ];
+
+const VMESS_ALLOWED_OPTIONS: &[&str] = &[
+    "security",
+    "tls",
+    "sni",
+    "aid",
+    "scy",
+    "net",
+    "type",
+    "headerType",
+    "host",
+    "path",
+    "alpn",
+    "fp",
+    "insecure",
+    "allowInsecure",
+    "vcn",
+    "pcs",
+];
+
+fn options_are_supported(node: &ProxyNode) -> bool {
+    let allowed = match node.protocol {
+        Protocol::Vless => VLESS_ALLOWED_OPTIONS,
+        // The first VMess increment is deliberately limited to plain TCP/AEAD nodes.
+        // Empty exporter fields and the inert TCP header host are retained in the model.
+        Protocol::Vmess => VMESS_ALLOWED_OPTIONS,
+        // No SIP003 plugin or extra Shadowsocks transport options are enabled yet.
+        Protocol::Shadowsocks => &[],
+        _ => return false,
+    };
+
+    node.options
+        .keys()
+        .all(|key| allowed.contains(&key.as_str()))
+        && node
+            .option_entries
+            .iter()
+            .all(|entry| allowed.contains(&entry.key.as_str()))
+}
+
+fn vmess_alter_id(node: &ProxyNode) -> u32 {
+    match node.option("aid") {
+        Some(Value::Number(value)) => value.as_u64().unwrap_or_default() as u32,
+        Some(Value::String(value)) => value.parse().unwrap_or_default(),
+        _ => 0,
+    }
+}
 
 pub struct ConcordAdapter;
 
@@ -90,14 +137,35 @@ impl ConcordAdapter {
                 .unwrap_or_else(|| "node is incompatible".into())
         );
 
-        let mut proxy = json!({
-            "name": name,
-            "type": "vless",
-            "server": node.server,
-            "port": node.port,
-            "uuid": node.identity.as_ref().map(|value| value.expose()).unwrap_or_default(),
-            "network": "tcp"
-        });
+        let mut proxy = match node.protocol {
+            Protocol::Vless => json!({
+                "name": name,
+                "type": "vless",
+                "server": node.server,
+                "port": node.port,
+                "uuid": node.identity.as_ref().map(|value| value.expose()).unwrap_or_default(),
+                "network": "tcp"
+            }),
+            Protocol::Shadowsocks => json!({
+                "name": name,
+                "type": "ss",
+                "server": node.server,
+                "port": node.port,
+                "cipher": node.identity.as_ref().map(|value| value.expose()).unwrap_or_default(),
+                "password": node.secret.as_ref().map(|value| value.expose()).unwrap_or_default()
+            }),
+            Protocol::Vmess => json!({
+                "name": name,
+                "type": "vmess",
+                "server": node.server,
+                "port": node.port,
+                "uuid": node.identity.as_ref().map(|value| value.expose()).unwrap_or_default(),
+                "alterId": vmess_alter_id(node),
+                "cipher": super::shared::option_string(node, "scy").unwrap_or("auto"),
+                "network": "tcp"
+            }),
+            _ => anyhow::bail!("Concord adapter does not implement this proxy protocol"),
+        };
 
         if let Some(tls) = tls_options(node).map_err(anyhow::Error::msg)? {
             if tls.get("enabled").and_then(Value::as_bool) == Some(true) {
@@ -153,23 +221,52 @@ impl CoreAdapter for ConcordAdapter {
         if let Err(compatibility) = validate_for_core(&CAPABILITIES, node) {
             return compatibility;
         }
-        if node.protocol != Protocol::Vless {
+        if !matches!(
+            node.protocol,
+            Protocol::Vless | Protocol::Vmess | Protocol::Shadowsocks
+        ) {
             return Compatibility::unsupported(
-                "Concord adapter currently supports only VLESS outbounds",
+                "Concord adapter has not implemented this proxy protocol yet",
             );
         }
-        if node
-            .options
-            .keys()
-            .any(|key| !ALLOWED_OPTIONS.contains(&key.as_str()))
-            || node
-                .option_entries
-                .iter()
-                .any(|entry| !ALLOWED_OPTIONS.contains(&entry.key.as_str()))
-        {
+        if !options_are_supported(node) {
             return Compatibility::unsupported(
-                "Concord adapter does not implement one or more supplied VLESS options",
+                "Concord adapter does not implement one or more supplied protocol options",
             );
+        }
+        if node.protocol == Protocol::Vmess {
+            if vmess_alter_id(node) != 0 {
+                return Compatibility::unsupported(
+                    "Concord VMess adapter currently supports AEAD only (alterId 0)",
+                );
+            }
+            if !matches!(
+                super::shared::normalize_transport(node),
+                Ok(crate::domain::Transport { kind: crate::domain::TransportKind::Tcp, .. })
+            ) {
+                return Compatibility::unsupported(
+                    "Concord VMess adapter currently supports TCP transport only",
+                );
+            }
+            if super::shared::tls_options(node).is_ok_and(|tls| tls.is_some()) {
+                return Compatibility::unsupported(
+                    "Concord VMess adapter currently supports plain TCP without TLS",
+                );
+            }
+            if super::shared::option_string(node, "security")
+                .is_some_and(|value| !value.eq_ignore_ascii_case("none"))
+            {
+                return Compatibility::unsupported(
+                    "Concord VMess adapter currently supports plain TCP without TLS",
+                );
+            }
+            if super::shared::option_string(node, "headerType")
+                .is_some_and(|value| !value.eq_ignore_ascii_case("none"))
+            {
+                return Compatibility::unsupported(
+                    "Concord VMess TCP header camouflage is not implemented",
+                );
+            }
         }
         Compatibility::supported()
     }
@@ -266,7 +363,7 @@ mod tests {
     use crate::parser::parse_proxy_url;
 
     #[test]
-    fn concord_is_conservatively_vless_tcp_only_and_never_advertises_tun() {
+    fn concord_supports_vless_tcp_and_never_advertises_tun_yet() {
         let node = parse_proxy_url(
             "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&sni=example.com",
         )
@@ -276,15 +373,8 @@ mod tests {
             "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=tcp&headerType=none&encryption=none",
         )
         .unwrap();
-        assert!(
-            ConcordAdapter
-                .compatibility(&plain_tcp_defaults)
-                .is_supported()
-        );
-        assert_eq!(
-            ConcordAdapter.tun_attachment_mode(),
-            TunAttachmentMode::Unsupported
-        );
+        assert!(ConcordAdapter.compatibility(&plain_tcp_defaults).is_supported());
+        assert_eq!(ConcordAdapter.tun_attachment_mode(), TunAttachmentMode::Unsupported);
         assert_eq!(
             ConcordAdapter.activation_args(Path::new("profile.json"))[0]
                 .to_str()
@@ -295,6 +385,94 @@ mod tests {
             parse_proxy_url("trojan://synthetic-password@example.com:443?sni=example.com").unwrap();
         assert_eq!(
             ConcordAdapter.compatibility(&unsupported).status,
+            super::super::CompatibilityStatus::Unsupported
+        );
+    }
+
+    #[test]
+    fn concord_supports_standard_and_2022_shadowsocks_outbounds() {
+        for (url, cipher, password) in [
+            (
+                "ss://chacha20-ietf-poly1305:synthetic-password@ss.example:443",
+                "chacha20-ietf-poly1305",
+                "synthetic-password",
+            ),
+            (
+                "ss://2022-blake3-chacha20-poly1305:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=@ss.example:443",
+                "2022-blake3-chacha20-poly1305",
+                "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+            ),
+        ] {
+            let node = parse_proxy_url(url).unwrap();
+            assert!(ConcordAdapter.compatibility(&node).is_supported());
+            let config: Value =
+                serde_json::from_slice(&ConcordAdapter.generate_config(&node).unwrap().content)
+                    .unwrap();
+            assert_eq!(config["proxies"][0]["type"], "ss");
+            assert_eq!(config["proxies"][0]["cipher"], cipher);
+            assert_eq!(config["proxies"][0]["password"], password);
+        }
+    }
+
+    #[test]
+    fn concord_supports_plain_tcp_vmess_aead_with_zero_alter_id() {
+        use base64::{Engine as _, engine::general_purpose};
+
+        let payload = serde_json::json!({
+            "v": "2",
+            "ps": "synthetic-vmess",
+            "add": "vmess.example",
+            "port": "18000",
+            "id": "11111111-1111-4111-8111-111111111111",
+            "aid": "0",
+            "scy": "auto",
+            "net": "tcp",
+            "type": "none",
+            "host": "/?inert-header-data",
+            "path": "",
+            "tls": "",
+            "sni": "",
+            "alpn": "",
+            "fp": "",
+            "insecure": "0",
+            "vcn": "",
+            "pcs": ""
+        });
+        let encoded = general_purpose::STANDARD.encode(serde_json::to_vec(&payload).unwrap());
+        let node = parse_proxy_url(&format!("vmess://{encoded}")).unwrap();
+        assert!(ConcordAdapter.compatibility(&node).is_supported());
+
+        let config: Value =
+            serde_json::from_slice(&ConcordAdapter.generate_config(&node).unwrap().content)
+                .unwrap();
+        assert_eq!(config["proxies"][0]["type"], "vmess");
+        assert_eq!(
+            config["proxies"][0]["uuid"],
+            "11111111-1111-4111-8111-111111111111"
+        );
+        assert_eq!(config["proxies"][0]["alterId"], 0);
+        assert_eq!(config["proxies"][0]["cipher"], "auto");
+        assert_eq!(config["proxies"][0]["network"], "tcp");
+        assert_eq!(config["proxies"][0]["tls"], Value::Null);
+    }
+
+    #[test]
+    fn concord_rejects_vmess_legacy_alter_ids_and_non_tcp_transports() {
+        use base64::{Engine as _, engine::general_purpose};
+
+        let payload = serde_json::json!({
+            "add": "vmess.example",
+            "port": "18000",
+            "id": "11111111-1111-4111-8111-111111111111",
+            "aid": "64",
+            "scy": "auto",
+            "net": "tcp",
+            "type": "none"
+        });
+        let encoded = general_purpose::STANDARD.encode(serde_json::to_vec(&payload).unwrap());
+        let node = parse_proxy_url(&format!("vmess://{encoded}")).unwrap();
+        assert_eq!(
+            ConcordAdapter.compatibility(&node).status,
             super::super::CompatibilityStatus::Unsupported
         );
     }
