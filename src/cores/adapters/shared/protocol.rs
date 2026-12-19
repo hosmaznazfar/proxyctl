@@ -47,37 +47,23 @@ pub(crate) fn finalmask_options(
         return Err("FinalMask option is repeated or supplied through conflicting aliases".into());
     }
 
-    let source = if let Some(entry) = entries.first() {
-        Some(&entry.value)
+    let parsed = if let Some(entry) = entries.first() {
+        match &entry.value {
+            serde_json::Value::String(raw) => serde_json::from_str(raw)
+                .map_err(|_| "FinalMask settings contain malformed JSON".to_owned())?,
+            value => value.clone(),
+        }
     } else if node.option_entries.is_empty() {
         let canonical = node.options.get("finalmask");
         let alias = node.options.get("fm");
         if canonical.is_some() && alias.is_some() {
             return Err("FinalMask option is repeated or supplied through conflicting aliases".into());
         }
-        canonical.or(alias).map(|value| {
-            // The legacy map stores every option as text.
-            // Parse it below using the same path as URI option entries.
-            // This local value is handled separately to avoid borrowing a temporary.
-            value
-        }).map(|_| unreachable!())
-    } else {
-        None
-    };
-
-    let parsed = if let Some(value) = source {
-        match value {
-            serde_json::Value::String(raw) => serde_json::from_str(raw)
-                .map_err(|_| "FinalMask settings contain malformed JSON".to_owned())?,
-            value => value.clone(),
-        }
-    } else if node.option_entries.is_empty() {
-        if let Some(raw) = node.options.get("finalmask").or_else(|| node.options.get("fm")) {
-            serde_json::from_str::<serde_json::Value>(raw)
-                .map_err(|_| "FinalMask settings contain malformed JSON".to_owned())?
-        } else {
+        let Some(raw) = canonical.or(alias) else {
             return Ok(None);
-        }
+        };
+        serde_json::from_str::<serde_json::Value>(raw)
+            .map_err(|_| "FinalMask settings contain malformed JSON".to_owned())?
     } else {
         return Ok(None);
     };
