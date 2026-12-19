@@ -171,16 +171,17 @@ fn process_identity_classification_distinguishes_reuse_from_uncertainty() {
     let exe = executable(pid).unwrap();
     let ticks = start_ticks(pid).unwrap();
 
-    assert_eq!(
-        classify_process(pid, &exe, ticks),
-        ProcessIdentity::Exact
-    );
+    assert_eq!(classify_process(pid, &exe, ticks), ProcessIdentity::Exact);
     assert_eq!(
         classify_process(pid, &exe, ticks.saturating_add(1)),
         ProcessIdentity::DifferentProcess
     );
     assert_eq!(
-        classify_process(pid, Path::new("/definitely/not/the/current/executable"), ticks),
+        classify_process(
+            pid,
+            Path::new("/definitely/not/the/current/executable"),
+            ticks
+        ),
         ProcessIdentity::Unverifiable
     );
 }
@@ -247,7 +248,10 @@ fn stop_cleans_state_for_a_reused_pid_without_signalling_the_new_process() {
     stop_locked(&runtime, &state_path, &managed).unwrap();
     assert!(!state_path.exists());
     assert!(!config.exists());
-    assert!(start_ticks(std::process::id()).is_some(), "the current process must not be signalled");
+    assert!(
+        start_ticks(std::process::id()).is_some(),
+        "the current process must not be signalled"
+    );
 }
 
 #[cfg(target_os = "linux")]

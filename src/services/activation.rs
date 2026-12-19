@@ -885,7 +885,9 @@ pub(super) fn stop_locked(
             );
         }
         ProcessIdentity::DifferentProcess => {
-            println!("Recorded process has exited or its PID has been reused; cleaning stale state.");
+            println!(
+                "Recorded process has exited or its PID has been reused; cleaning stale state."
+            );
         }
         ProcessIdentity::Unverifiable => {
             anyhow::bail!(
