@@ -606,6 +606,15 @@ fn spawn_orphan_fixture(
 
 #[cfg(target_os = "linux")]
 #[test]
+fn status_tolerates_missing_managed_core_directory() {
+    use tempfile::tempdir;
+    let dir = tempdir().unwrap();
+    let missing = dir.path().join("cores");
+    assert_eq!(managed_root_for_status(&missing).unwrap(), None);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
 fn status_reports_orphaned_managed_process_without_signalling_or_cleanup() {
     use tempfile::tempdir;
     let dir = tempdir().unwrap();
