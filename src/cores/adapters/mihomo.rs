@@ -675,6 +675,14 @@ impl CoreAdapter for MihomoAdapter {
                         xhttp.insert((*target).into(), value.clone());
                     }
                 }
+                // Xray defaults this header when queryInHeader padding is enabled.
+                // Mihomo needs the header name explicitly to construct the request.
+                if extra.get("xPaddingPlacement").and_then(serde_json::Value::as_str)
+                    == Some("queryInHeader")
+                    && !extra.contains_key("xPaddingHeader")
+                {
+                    xhttp.insert("x-padding-header".into(), json!("X-Padding"));
+                }
                 if let Some(xmux) = extra.get("xmux").and_then(serde_json::Value::as_object) {
                     let mut reuse = serde_json::Map::new();
                     const XMUX_KEYS: &[(&str, &str)] = &[
