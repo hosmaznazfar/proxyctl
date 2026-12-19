@@ -459,28 +459,48 @@ impl CoreAdapter for MihomoAdapter {
             }
         }
         if node.protocol == Protocol::Hysteria {
-            if let Some(auth) = &node.secret {
+            // Mihomo treats auth as Base64 but auth-str as literal text. Preserve
+            // the source form so plain-text credentials are never reinterpreted.
+            if let Some(value) = option_string(node, "auth_str") {
+                proxy["auth-str"] = json!(value);
+            } else if let Some(auth) = &node.secret {
                 proxy["auth"] = json!(auth.expose());
             }
-            if let Some(value) = option_string(node, "obfs") {
-                proxy["obfs"] = json!(value);
+            for (source, target) in [
+                ("ports", "ports"),
+                ("protocol", "protocol"),
+                ("obfs", "obfs"),
+            ] {
+                if let Some(value) = option_string(node, source) {
+                    proxy[target] = json!(value);
+                }
+            }
+            // Mihomo Hysteria bandwidth values are strings with units (e.g. "30 Mbps").
+            for (source, target) in [("up_mbps", "up"), ("down_mbps", "down")] {
+                if let Some(value) = option_string(node, source) {
+                    proxy[target] = json!(value);
+                }
             }
             for (source, target) in [
-                ("up_mbps", "up"),
-                ("down_mbps", "down"),
                 ("recv_window_conn", "recv-window-conn"),
                 ("recv_window", "recv-window"),
+                ("hop_interval", "hop-interval"),
             ] {
                 if let Some(value) = option_string(node, source) {
                     proxy[target] = json!(
                         value
                             .parse::<u64>()
-                            .expect("validated Hysteria numeric option")
+                            .expect("validated Hysteria integer option")
                     );
                 }
             }
-            if let Some(value) = option_string(node, "disable_mtu_discovery") {
-                proxy["disable-mtu-discovery"] = json!(value == "true");
+            for (source, target) in [
+                ("disable_mtu_discovery", "disable-mtu-discovery"),
+                ("fast_open", "fast-open"),
+            ] {
+                if let Some(value) = option_string(node, source) {
+                    proxy[target] = json!(value == "true");
+                }
             }
         }
         if node.protocol == Protocol::AnyTls {
