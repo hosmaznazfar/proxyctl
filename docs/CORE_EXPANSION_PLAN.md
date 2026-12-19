@@ -373,3 +373,6 @@ The Phase 2 lifecycle baseline for the currently supported three cores has passe
 
 
 | 2026-12-19 | Phase 5 | Corrected FinalMask validation regressions to distinguish malformed JSON from valid non-object JSON, updated the transport matrix to allow Mihomo's explicitly warned XHTTP degradation while keeping sing-box unsupported, and matched Concord's canonical lowercase display label in warning assertions | `74cea960`, `14643090`, `36a23281` | Maintainer focused verification pending |
+
+
+| 2026-12-19 | Phase 5 | Matched Mihomo's XHTTP `queryInHeader` default to Xray by emitting `x-padding-header: X-Padding` only when the imported profile omits an explicit header | `373cda19` | Runtime validation succeeded with a manually supplied X-Padding header; adapter regression pending |
