@@ -345,3 +345,5 @@ The Phase 2 lifecycle baseline for the currently supported three cores has passe
 | 2026-12-19 | Phase 5 | Normalized the VLESS share-link `fm` alias to canonical `finalmask` and parsed valid JSON payloads into structured option values; malformed payloads remain preserved for adapter validation | `proxy-importers@70207370` | Importer parser regressions added; local tests pending |
 
 | 2026-12-19 | Phase 5 | Prepared `proxy-import-share-link` 1.0.1 so the published importer facade can resolve the normalized FinalMask parser fix through its existing compatible dependency range | `proxy-importers@42d37729` | Local package/test and crates.io publication pending |
+
+| 2026-12-19 | Phase 5 | Added shared validation that FinalMask is a structured JSON object; malformed/unparsed values are classified as invalid rather than passed to native config generation as strings | `2e9482e6` | Focused adapter validation tests pending |
