@@ -11,6 +11,7 @@ This plan records the agreed implementation sequence after the read-only core ar
 ### Core-neutral import pipeline
 
 - Importers parse source formats into the shared, core-neutral normalized model and return structured diagnostics.
+- The active importer coverage audit/implementation sequence is maintained in [proxy-importers' coverage completion plan](https://github.com/hosmaznazfar/proxy-importers/blob/main/docs/IMPORTER_COVERAGE_PLAN.md); that plan supplements, and does not replace, this runtime-core roadmap.
 - Importer format support is independent of the runtime core selected by the user.
 - A sing-box-format profile may be imported even when the user intends to run a compatible node with Concord; the importer must not be coupled to the selected runtime.
 - Core adapters own native config generation, validation, compatibility decisions, launch metadata, and core-specific lifecycle behavior.
