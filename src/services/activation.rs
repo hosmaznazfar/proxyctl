@@ -314,10 +314,10 @@ pub fn status() -> anyhow::Result<()> {
         } else {
             #[cfg(target_os = "linux")]
             {
-                if let Some(managed) = managed_root_for_status(&managed_cores_path()?)? {
-                    if report_orphaned_managed_status(&runtime, &managed)? {
-                        return Ok(());
-                    }
+                if let Some(managed) = managed_root_for_status(&managed_cores_path()?)?
+                    && report_orphaned_managed_status(&runtime, &managed)?
+                {
+                    return Ok(());
                 }
             }
             println!("No active Proxyctl-managed session.");
