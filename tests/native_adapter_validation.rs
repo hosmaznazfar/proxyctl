@@ -602,3 +602,44 @@ fn validates_native_mihomo_ssh_outbounds() {
     adapters::validation::validate_generated_config(CoreId::Mihomo, &generated, &executable)
         .unwrap_or_else(|error| panic!("native SSH config rejected by Mihomo: {error:#}"));
 }
+
+#[test]
+#[ignore = "requires the proxyctl-managed Mihomo binary"]
+fn validates_imported_hysteria_v1_options_with_native_mihomo() {
+    let executable = core_binary_path(CoreId::Mihomo).expect("managed Mihomo path should resolve");
+    assert!(
+        executable.is_file(),
+        "Mihomo is not installed at {}; run proxyctl setup first",
+        executable.display()
+    );
+    let yaml = r#"proxies:
+  - name: hysteria-v1-native-fixture
+    type: hysteria
+    server: hy1.fixture.invalid
+    port: 443
+    ports: 1000,2000-3000
+    auth-str: synthetic-auth
+    protocol: wechat-video
+    up: "30 Mbps"
+    down: "200 Mbps"
+    recv-window-conn: 12582912
+    recv-window: 52428800
+    fast-open: true
+    hop-interval: 17
+    disable-mtu-discovery: true
+"#;
+    let node = proxy_import::mihomo::parse_profile(yaml)
+        .unwrap()
+        .into_iter()
+        .next()
+        .unwrap();
+    let generated = adapters::adapter(CoreId::Mihomo)
+        .generate_config(&node)
+        .expect("Mihomo adapter should generate a config for imported Hysteria v1");
+    adapters::validation::validate_generated_config(
+        CoreId::Mihomo,
+        &generated,
+        &executable,
+    )
+    .expect("installed Mihomo should accept imported Hysteria v1 configuration");
+}
