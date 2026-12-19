@@ -362,3 +362,5 @@ The Phase 2 lifecycle baseline for the currently supported three cores has passe
 | 2026-12-19 | Phase 5 | Simplified the legacy FinalMask alias parser to keep both option-entry and older map-only record paths explicit | `af82aa3f` | Focused tests pending |
 
 | 2026-12-19 | Phase 5 | Routed core compatibility through the shared FinalMask normalizer so existing database records using `fm` receive the same per-core decision as newly imported canonical records | `5c0ac62c` | Focused tests pending |
+
+| 2026-12-19 | Phase 5 | Updated Xray config generation to serialize normalized FinalMask objects, including legacy `fm` records already stored in the user's database | `2b97d39a` | Focused config-generation test pending |
