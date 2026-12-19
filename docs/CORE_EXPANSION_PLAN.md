@@ -357,3 +357,6 @@ The Phase 2 lifecycle baseline for the currently supported three cores has passe
 | 2026-12-19 | Phase 5 | Extended the regression to assert Xray receives the parsed FinalMask object in native `streamSettings.finalmask` alongside XHTTP, with no compatibility warning | `86348f92` | Focused regression pending |
 
 | 2026-12-19 | Phase 5 | Added a regression for valid structured FinalMask values and rejection of malformed string payloads before native config generation | `7a711d41` | Focused test pending |
+
+| 2026-12-19 | Phase 5 | Added backward-compatible recognition of the already-stored `fm` alias, including JSON-string decoding and fail-closed handling of repeated/conflicting aliases | `29c6ed6f` | Focused tests pending |
+| 2026-12-19 | Phase 5 | Simplified the legacy FinalMask alias parser to keep both option-entry and older map-only record paths explicit | `af82aa3f` | Focused tests pending |
