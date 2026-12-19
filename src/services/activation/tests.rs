@@ -578,8 +578,17 @@ fn spawn_orphan_fixture(
     let executable = core_directory.join(core_name);
     if !executable.exists() {
         let source = find_program("tail").unwrap();
-        fs::copy(source, &executable).unwrap();
-        fs::set_permissions(&executable, fs::Permissions::from_mode(0o700)).unwrap();
+        let staging = core_directory.join(format!(".{core_name}.fixture"));
+        fs::copy(source, &staging).unwrap();
+        fs::set_permissions(&staging, fs::Permissions::from_mode(0o700)).unwrap();
+        match fs::rename(&staging, &executable) {
+            Ok(()) => {}
+            Err(error) if executable.exists() => {
+                let _ = fs::remove_file(&staging);
+                let _ = error;
+            }
+            Err(error) => return Err(error).unwrap(),
+        }
     }
 
     let mut command = Command::new(&executable);
