@@ -364,3 +364,5 @@ The Phase 2 lifecycle baseline for the currently supported three cores has passe
 | 2026-12-19 | Phase 5 | Routed core compatibility through the shared FinalMask normalizer so existing database records using `fm` receive the same per-core decision as newly imported canonical records | `5c0ac62c` | Focused tests pending |
 
 | 2026-12-19 | Phase 5 | Updated Xray config generation to serialize normalized FinalMask objects, including legacy `fm` records already stored in the user's database | `2b97d39a` | Focused config-generation test pending |
+
+| 2026-12-19 | Phase 5 | Changed the cross-core regression to use the exact legacy stored `fm` key with a JSON-string payload, proving backward compatibility for existing node records rather than only new imports | `669632c1` | Focused tests pending |
