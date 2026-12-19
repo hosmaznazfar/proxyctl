@@ -259,15 +259,18 @@ pub fn stop_if_active_core_then_replace(
     {
         let (runtime, state_path) = paths()?;
         let _lock = RuntimeLock::acquire(&runtime)?;
+        let managed = fs::canonicalize(managed_cores_path()?)
+            .context("Proxyctl managed-core directory is unavailable; refusing to update a managed core")?;
         if state_path.exists() {
             let state: ActiveProcess = serde_json::from_slice(&fs::read(&state_path)?)
                 .context("activation state is corrupt; refusing to update a managed core")?;
             if state.core == core.as_str() {
-                let managed = fs::canonicalize(managed_cores_path()?)
-                    .context("Proxyctl managed-core directory is unavailable; refusing to stop")?;
                 stop_locked(&runtime, &state_path, &managed)?;
             }
         }
+        // A core can still be running after its active.json record was lost, or
+        // alongside a different tracked core. Recover only the core being replaced.
+        stop_orphaned_managed_core(&runtime, &managed, core)?;
         replace()
     }
 }
@@ -1038,10 +1041,33 @@ fn orphan_command_line_still_matches(process: &OrphanedManagedProcess, runtime: 
 
 #[cfg(target_os = "linux")]
 fn stop_orphaned_managed_processes(runtime: &Path, managed_root: &Path) -> anyhow::Result<()> {
+    stop_orphaned_managed_processes_matching(runtime, managed_root, None)
+}
+
+#[cfg(target_os = "linux")]
+fn stop_orphaned_managed_core(
+    runtime: &Path,
+    managed_root: &Path,
+    core: CoreId,
+) -> anyhow::Result<()> {
+    stop_orphaned_managed_processes_matching(runtime, managed_root, Some(core.as_str()))
+}
+
+#[cfg(target_os = "linux")]
+fn stop_orphaned_managed_processes_matching(
+    runtime: &Path,
+    managed_root: &Path,
+    selected_core: Option<&str>,
+) -> anyhow::Result<()> {
     let runtime = fs::canonicalize(runtime).context("cannot resolve Proxyctl runtime directory")?;
-    let processes = discover_orphaned_managed_processes(&runtime, managed_root)?;
+    let processes = discover_orphaned_managed_processes(&runtime, managed_root)?
+        .into_iter()
+        .filter(|process| selected_core.is_none_or(|core| process.core == core))
+        .collect::<Vec<_>>();
     if processes.is_empty() {
-        println!("No active Proxyctl-managed session.");
+        if selected_core.is_none() {
+            println!("No active Proxyctl-managed session.");
+        }
         return Ok(());
     }
 
