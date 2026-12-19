@@ -857,35 +857,42 @@ pub(super) fn stop_locked(
     if state.tun.is_some() {
         return stop_tun_locked(runtime, state_path, &state);
     }
-    if matches_process(state.pid, &state.executable, state.start_ticks) {
-        signal_verified(
-            state.pid,
-            &state.executable,
-            state.start_ticks,
-            libc::SIGTERM,
-        )?;
-        wait_exit(state.pid, state.start_ticks, Duration::from_secs(5));
-        if matches_process(state.pid, &state.executable, state.start_ticks) {
+    match classify_process(state.pid, &state.executable, state.start_ticks) {
+        ProcessIdentity::Exact => {
             signal_verified(
                 state.pid,
                 &state.executable,
                 state.start_ticks,
-                libc::SIGKILL,
+                libc::SIGTERM,
             )?;
             wait_exit(state.pid, state.start_ticks, Duration::from_secs(5));
+            if start_ticks(state.pid) == Some(state.start_ticks) {
+                signal_verified(
+                    state.pid,
+                    &state.executable,
+                    state.start_ticks,
+                    libc::SIGKILL,
+                )?;
+                wait_exit(state.pid, state.start_ticks, Duration::from_secs(5));
+            }
+            ensure!(
+                start_ticks(state.pid) != Some(state.start_ticks),
+                "tracked core did not exit; state/config retained"
+            );
+            println!(
+                "Stopped Proxyctl-managed {} for node #{}.",
+                state.core, state.node_id
+            );
         }
-        ensure!(
-            !matches_process(state.pid, &state.executable, state.start_ticks),
-            "tracked core did not exit; state/config retained"
-        );
-        println!(
-            "Stopped Proxyctl-managed {} for node #{}.",
-            state.core, state.node_id
-        );
-    } else {
-        println!(
-            "Recorded process is stale or has a different identity; no process was signalled."
-        );
+        ProcessIdentity::DifferentProcess => {
+            println!("Recorded process has exited or its PID has been reused; cleaning stale state.");
+        }
+        ProcessIdentity::Unverifiable => {
+            anyhow::bail!(
+                "recorded PID {} still exists but its process identity cannot be verified; no signal was sent and activation state/config were retained",
+                state.pid
+            );
+        }
     }
     let _ = fs::remove_file(state.config);
     // Remove a launch alias left by older Proxyctl versions after its process has exited.
