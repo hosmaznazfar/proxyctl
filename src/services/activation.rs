@@ -943,7 +943,9 @@ fn managed_root_for_status(path: &Path) -> anyhow::Result<Option<PathBuf>> {
     match fs::canonicalize(path) {
         Ok(path) => Ok(Some(path)),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error).context("cannot resolve Proxyctl managed-core directory for status"),
+        Err(error) => {
+            Err(error).context("cannot resolve Proxyctl managed-core directory for status")
+        }
     }
 }
 
