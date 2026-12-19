@@ -574,10 +574,12 @@ fn spawn_orphan_fixture(
 
     let core_directory = managed_root.join("sing-box");
     fs::create_dir_all(&core_directory).unwrap();
-    let source = find_program("tail").unwrap();
     let executable = core_directory.join("sing-box");
-    fs::copy(source, &executable).unwrap();
-    fs::set_permissions(&executable, fs::Permissions::from_mode(0o700)).unwrap();
+    if !executable.exists() {
+        let source = find_program("tail").unwrap();
+        fs::copy(source, &executable).unwrap();
+        fs::set_permissions(&executable, fs::Permissions::from_mode(0o700)).unwrap();
+    }
 
     let mut command = Command::new(&executable);
     command.args(["-f", config.to_str().unwrap(), "/dev/null"]);
