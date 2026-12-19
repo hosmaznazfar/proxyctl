@@ -77,34 +77,6 @@ pub(super) fn classify_process(pid: u32, expected: &Path, ticks: u64) -> Process
         None => ProcessIdentity::DifferentProcess,
     }
 }
-#[cfg(test)]
-mod stat_tests {
-    use super::*;
-
-    #[test]
-    fn parses_linux_process_state_and_start_ticks() {
-        let stat = "42 (proxyctl-core) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 987654 20";
-        assert_eq!(
-            parse_process_stat(stat),
-            Some(ProcessSnapshot {
-                state: 'S',
-                start_ticks: 987654
-            })
-        );
-        let zombie = stat.replacen(") S ", ") Z ", 1);
-        let zombie = parse_process_stat(&zombie).unwrap();
-        assert_eq!(zombie.state, 'Z');
-        assert!(!snapshot_is_running(zombie, 987654));
-        let dead = ProcessSnapshot {
-            state: 'X',
-            start_ticks: 987654,
-        };
-        assert!(!snapshot_is_running(dead, 987654));
-        assert!(!snapshot_is_running(zombie, 987655));
-        assert!(parse_process_stat("malformed stat").is_none());
-    }
-}
-
 #[cfg(target_os = "linux")]
 pub(super) fn await_identity(pid: u32, expected: &Path, timeout: Duration) -> anyhow::Result<u64> {
     let start = Instant::now();
@@ -193,3 +165,32 @@ pub(super) fn signal_verified(
     ensure!(result == 0, "could not signal tracked process");
     Ok(())
 }
+
+#[cfg(test)]
+mod stat_tests {
+    use super::*;
+
+    #[test]
+    fn parses_linux_process_state_and_start_ticks() {
+        let stat = "42 (proxyctl-core) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 987654 20";
+        assert_eq!(
+            parse_process_stat(stat),
+            Some(ProcessSnapshot {
+                state: 'S',
+                start_ticks: 987654
+            })
+        );
+        let zombie = stat.replacen(") S ", ") Z ", 1);
+        let zombie = parse_process_stat(&zombie).unwrap();
+        assert_eq!(zombie.state, 'Z');
+        assert!(!snapshot_is_running(zombie, 987654));
+        let dead = ProcessSnapshot {
+            state: 'X',
+            start_ticks: 987654,
+        };
+        assert!(!snapshot_is_running(dead, 987654));
+        assert!(!snapshot_is_running(zombie, 987655));
+        assert!(parse_process_stat("malformed stat").is_none());
+    }
+}
+
