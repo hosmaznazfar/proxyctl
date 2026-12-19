@@ -370,3 +370,6 @@ The Phase 2 lifecycle baseline for the currently supported three cores has passe
 | 2026-12-19 | Phase 5 | Re-exported the shared FinalMask normalizer for adapter config generation and compatibility evaluation | `3e02bb57` | Compile verification pending |
 
 | 2026-12-19 | Phase 5 | Cached the compatibility-supported state before consuming the optional diagnostic reason, fixing the ownership error without changing warning classification or content | `49c2b200` | Local compile and warning regression tests pending |
+
+
+| 2026-12-19 | Phase 5 | Corrected FinalMask validation regressions to distinguish malformed JSON from valid non-object JSON, updated the transport matrix to allow Mihomo's explicitly warned XHTTP degradation while keeping sing-box unsupported, and matched Concord's canonical lowercase display label in warning assertions | `74cea960`, `14643090`, `36a23281` | Maintainer focused verification pending |
