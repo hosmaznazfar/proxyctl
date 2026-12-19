@@ -114,6 +114,15 @@ mod tests {
         assert!(mihomo_warning.developer_detail.as_deref().unwrap().contains("streamSettings.finalmask"));
         assert!(!warnings.iter().any(|warning| warning.message.starts_with("Xray ")));
 
+        let xray_generated = adapter(CoreId::Xray).generate_config(&node).unwrap();
+        let xray_config: serde_json::Value =
+            serde_json::from_slice(&xray_generated.content).unwrap();
+        assert_eq!(xray_config["outbounds"][0]["streamSettings"]["network"], "xhttp");
+        assert_eq!(
+            xray_config["outbounds"][0]["streamSettings"]["finalmask"],
+            node.option("finalmask").unwrap()
+        );
+
         let generated = adapter(CoreId::Mihomo).generate_config(&node).unwrap();
         let config: serde_json::Value = serde_json::from_slice(&generated.content).unwrap();
         assert_eq!(config["proxies"][0]["network"], "xhttp");
