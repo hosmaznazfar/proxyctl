@@ -398,3 +398,6 @@ The Phase 2 lifecycle baseline for the currently supported three cores has passe
 | 2026-12-19 | Phase 5 | Added regression coverage that per-core update recovery defers to the generation-bound TUN lifecycle whenever TUN state is present | `ecae53a3` | Local test/format verification pending |
 
 | 2026-12-19 | Phase 5 | Fixed the remaining orphan-recovery test fixture call to pass the required core name after the helper became core-specific, resolving the reported `E0061` compile error | `ab62a2e2` | Focused updater and lifecycle tests pending |
+
+| 2026-12-19 | Phase 5 | `proxyctl status` now performs a read-only procfs scan when loopback activation state is absent and reports verified orphaned managed cores without signalling them or removing runtime configs | `834d5dcc`, `94ffefa3` | Read-only status regression pending |
+| 2026-12-19 | Phase 5 | Added regression coverage proving status detects an orphaned managed process while leaving its process and runtime config untouched | `6d053cb2` | Maintainer focused test and formatting verification pending |
