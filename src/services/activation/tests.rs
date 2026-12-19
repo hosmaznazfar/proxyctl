@@ -563,3 +563,121 @@ mod tun_probe_target_tests {
         assert!(result.is_err());
     }
 }
+
+
+#[cfg(target_os = "linux")]
+fn spawn_orphan_fixture(
+    managed_root: &Path,
+    config: &Path,
+    proxyctl_argv0: bool,
+) -> (std::process::Child, PathBuf, u64) {
+    use std::os::unix::fs::PermissionsExt;
+
+    let core_directory = managed_root.join("sing-box");
+    fs::create_dir_all(&core_directory).unwrap();
+    let source = find_program("tail").unwrap();
+    let executable = core_directory.join("sing-box");
+    fs::copy(source, &executable).unwrap();
+    fs::set_permissions(&executable, fs::Permissions::from_mode(0o700)).unwrap();
+
+    let mut command = Command::new(&executable);
+    command.args(["-f", config.to_str().unwrap(), "/dev/null"]);
+    if proxyctl_argv0 {
+        configure_process_identity(&mut command);
+    }
+    let mut child = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let pid = child.id();
+    let _ = set_process_comm(pid);
+    let ticks = await_identity(pid, &fs::canonicalize(&executable).unwrap(), Duration::from_secs(2))
+        .unwrap();
+    (child, fs::canonicalize(executable).unwrap(), ticks)
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn stop_recovers_orphaned_managed_process_when_active_state_is_missing() {
+    use tempfile::tempdir;
+    let dir = tempdir().unwrap();
+    let runtime = dir.path().join("runtime");
+    fs::create_dir_all(&runtime).unwrap();
+    let state_path = runtime.join("active.json");
+    let managed_root = dir.path().join("cores");
+    fs::create_dir_all(&managed_root).unwrap();
+    let managed_root = fs::canonicalize(managed_root).unwrap();
+    let config = runtime.join("active-91-sing-box-10909.json");
+    fs::write(&config, b"{}").unwrap();
+
+    let (mut child, executable, ticks) =
+        spawn_orphan_fixture(&managed_root, &config, true);
+    assert!(matches_process(child.id(), &executable, ticks));
+    assert!(!state_path.exists());
+
+    stop_locked(&runtime, &state_path, &managed_root).unwrap();
+
+    assert!(!matches_process(child.id(), &executable, ticks));
+    assert!(!config.exists());
+    assert!(!state_path.exists());
+    child.wait().unwrap();
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn stop_recovers_orphan_even_if_its_runtime_config_was_already_removed() {
+    use tempfile::tempdir;
+    let dir = tempdir().unwrap();
+    let runtime = dir.path().join("runtime");
+    fs::create_dir_all(&runtime).unwrap();
+    let state_path = runtime.join("active.json");
+    let managed_root = dir.path().join("cores");
+    fs::create_dir_all(&managed_root).unwrap();
+    let managed_root = fs::canonicalize(managed_root).unwrap();
+    let config = runtime.join("active-92-mihomo-10909.json");
+    fs::write(&config, b"{}").unwrap();
+
+    let (mut child, executable, ticks) =
+        spawn_orphan_fixture(&managed_root, &config, true);
+    fs::remove_file(&config).unwrap();
+
+    stop_locked(&runtime, &state_path, &managed_root).unwrap();
+
+    assert!(!matches_process(child.id(), &executable, ticks));
+    assert!(!state_path.exists());
+    child.wait().unwrap();
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn orphan_recovery_ignores_processes_without_both_proxyctl_markers() {
+    use tempfile::tempdir;
+    let dir = tempdir().unwrap();
+    let runtime = dir.path().join("runtime");
+    fs::create_dir_all(&runtime).unwrap();
+    let state_path = runtime.join("active.json");
+    let managed_root = dir.path().join("cores");
+    fs::create_dir_all(&managed_root).unwrap();
+    let managed_root = fs::canonicalize(managed_root).unwrap();
+
+    let outside_config = dir.path().join("active-outside.json");
+    fs::write(&outside_config, b"{}").unwrap();
+    let (mut outside_child, outside_exe, outside_ticks) =
+        spawn_orphan_fixture(&managed_root, &outside_config, true);
+
+    let in_runtime_config = runtime.join("active-no-proxyctl-argv0.json");
+    fs::write(&in_runtime_config, b"{}").unwrap();
+    let (mut ordinary_child, ordinary_exe, ordinary_ticks) =
+        spawn_orphan_fixture(&managed_root, &in_runtime_config, false);
+
+    stop_locked(&runtime, &state_path, &managed_root).unwrap();
+
+    assert!(matches_process(outside_child.id(), &outside_exe, outside_ticks));
+    assert!(matches_process(ordinary_child.id(), &ordinary_exe, ordinary_ticks));
+    outside_child.kill().unwrap();
+    outside_child.wait().unwrap();
+    ordinary_child.kill().unwrap();
+    ordinary_child.wait().unwrap();
+}
