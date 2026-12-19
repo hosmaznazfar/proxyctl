@@ -587,7 +587,7 @@ fn spawn_orphan_fixture(
                 let _ = fs::remove_file(&staging);
                 let _ = error;
             }
-            Err(error) => return Err(error).unwrap(),
+            Err(error) => panic!("failed to install orphan fixture executable: {error}"),
         }
     }
 
