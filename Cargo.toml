@@ -50,3 +50,20 @@ zip = { version = "9.5", default-features = false, features = ["deflate"] }
 [dev-dependencies]
 proxy-import-share-link = "1.0.0"
 rustls = { version = "0.23.46", default-features = false, features = ["ring", "std"] }
+
+
+# TEMPORARY LOCAL DEVELOPMENT OVERRIDES
+# Remove this entire section before publishing/committing Proxyctl.
+[patch.crates-io]
+proxy-import = { path = "../proxy-importers/crates/proxy-import" }
+proxy-import-model = { path = "../proxy-importers/crates/proxy-import-model" }
+proxy-import-report = { path = "../proxy-importers/crates/proxy-import-report" }
+proxy-import-api = { path = "../proxy-importers/crates/proxy-import-api" }
+proxy-import-core = { path = "../proxy-importers/crates/proxy-import-core" }
+proxy-import-share-link = { path = "../proxy-importers/crates/proxy-import-share-link" }
+proxy-import-structured = { path = "../proxy-importers/crates/proxy-import-structured" }
+proxy-import-mihomo = { path = "../proxy-importers/crates/proxy-import-mihomo" }
+proxy-import-openvpn = { path = "../proxy-importers/crates/proxy-import-openvpn" }
+proxy-import-wireguard = { path = "../proxy-importers/crates/proxy-import-wireguard" }
+proxy-import-mobile-cleartext = { path = "../proxy-importers/crates/proxy-import-mobile-cleartext" }
+proxy-import-mobile-decryptors = { path = "../proxy-importers/crates/proxy-import-mobile-decryptors" }
