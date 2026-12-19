@@ -388,3 +388,5 @@ The Phase 2 lifecycle baseline for the currently supported three cores has passe
 | 2026-12-19 | Phase 5 | Added regressions for missing activation state, already-removed config files, and unrelated processes that lack either the managed executable or Proxyctl argv0 marker | `75aa50fa` | Maintainer formatting and focused lifecycle verification pending |
 
 | 2026-12-19 | Phase 5 | Fixed the orphan-recovery compile error by owning the core-directory name before moving the executable path into the candidate record; removed an unnecessary mutable binding in the process fixture | `6203aa01`, `d99b1c4b` | Maintainer formatting and focused recovery tests pending |
+
+| 2026-12-19 | Phase 5 | Fixed the false-positive recovery fixture's `Text file busy` race by reusing its already-running test executable instead of copying over it for a second child | `7d3771db` | Focused recovery regression rerun pending |
