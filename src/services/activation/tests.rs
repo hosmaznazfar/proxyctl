@@ -689,6 +689,30 @@ fn core_update_recovery_stops_only_orphans_for_the_selected_core() {
 
 #[cfg(target_os = "linux")]
 #[test]
+fn core_update_orphan_recovery_defers_to_tun_lifecycle() {
+    use tempfile::tempdir;
+    let dir = tempdir().unwrap();
+    let runtime = dir.path().join("runtime");
+    fs::create_dir_all(&runtime).unwrap();
+    let managed_root = dir.path().join("cores");
+    fs::create_dir_all(&managed_root).unwrap();
+    let managed_root = fs::canonicalize(managed_root).unwrap();
+    let config = runtime.join("active-103-sing-box-10909.json");
+    fs::write(&config, b"{}").unwrap();
+    fs::write(runtime.join("tun-session.json"), b"{}").unwrap();
+
+    let (mut child, executable, ticks) =
+        spawn_orphan_fixture(&managed_root, "sing-box", &config, true);
+    assert!(stop_orphaned_managed_core(&runtime, &managed_root, CoreId::SingBox).is_err());
+
+    assert!(matches_process(child.id(), &executable, ticks));
+    assert!(config.exists());
+    child.kill().unwrap();
+    child.wait().unwrap();
+}
+
+#[cfg(target_os = "linux")]
+#[test]
 fn orphan_recovery_ignores_processes_without_both_proxyctl_markers() {
     use tempfile::tempdir;
     let dir = tempdir().unwrap();
