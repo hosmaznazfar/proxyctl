@@ -340,3 +340,6 @@ The Phase 2 lifecycle baseline for the currently supported three cores has passe
 
 | 2026-12-18 | Phase 5 | Expanded the Concord adapter for standard Shadowsocks, Shadowsocks 2022 (`2022-blake3-chacha20-poly1305`), and plain VMess/TCP AEAD with `alterId: 0`; added protocol-specific option allowlists and synthetic import/config-generation regressions | `15a0738f` | Maintainer verification pending; exact-release native validation and live-node tests still required |
 | 2026-12-18 | Phase 5 | Rechecked the exact Concord `v0.1.0+3` compatibility source: the release includes the requested Shadowsocks 2022 cipher, VMess support, and a native TUN implementation; Proxyctl's TUN integration remains unverified and is not enabled by this adapter change | — | Upstream source audit only; no TUN behavior change |
+
+
+| 2026-12-19 | Phase 5 | Normalized the VLESS share-link `fm` alias to canonical `finalmask` and parsed valid JSON payloads into structured option values; malformed payloads remain preserved for adapter validation | `proxy-importers@70207370` | Importer parser regressions added; local tests pending |
