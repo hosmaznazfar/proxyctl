@@ -393,3 +393,6 @@ The Phase 2 lifecycle baseline for the currently supported three cores has passe
 
 | 2026-12-19 | Phase 5 | Managed core setup/update now performs per-core orphan recovery under the activation lock before replacing that core; unrelated orphaned cores are not stopped | `f0794222` | Targeted regression added to prove selected-core isolation; local test pending |
 | 2026-12-19 | Phase 5 | Added regression coverage for updating one core while a different core has an orphaned process; only the selected core's orphan should be stopped and its config removed | `b540eee9` | Local test/format verification pending |
+
+| 2026-12-19 | Phase 5 | Per-core update recovery now refuses to scan or signal processes while any TUN session, handoff, manifest, or transaction-journal marker exists | `19906e23` | Regression verifies the TUN-owned process and config remain untouched; local test pending |
+| 2026-12-19 | Phase 5 | Added regression coverage that per-core update recovery defers to the generation-bound TUN lifecycle whenever TUN state is present | `ecae53a3` | Local test/format verification pending |
