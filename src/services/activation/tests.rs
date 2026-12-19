@@ -618,7 +618,8 @@ fn stop_recovers_orphaned_managed_process_when_active_state_is_missing() {
     let config = runtime.join("active-91-sing-box-10909.json");
     fs::write(&config, b"{}").unwrap();
 
-    let (mut child, executable, ticks) = spawn_orphan_fixture(&managed_root, "sing-box", &config, true);
+    let (mut child, executable, ticks) =
+        spawn_orphan_fixture(&managed_root, "sing-box", &config, true);
     assert!(matches_process(child.id(), &executable, ticks));
     assert!(!state_path.exists());
 
@@ -677,7 +678,11 @@ fn core_update_recovery_stops_only_orphans_for_the_selected_core() {
 
     stop_orphaned_managed_core(&runtime, &managed_root, CoreId::SingBox).unwrap();
 
-    assert!(!matches_process(sing_box.id(), &sing_box_exe, sing_box_ticks));
+    assert!(!matches_process(
+        sing_box.id(),
+        &sing_box_exe,
+        sing_box_ticks
+    ));
     assert!(matches_process(xray.id(), &xray_exe, xray_ticks));
     assert!(!sing_box_config.exists());
     assert!(xray_config.exists());

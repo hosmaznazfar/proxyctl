@@ -259,8 +259,9 @@ pub fn stop_if_active_core_then_replace(
     {
         let (runtime, state_path) = paths()?;
         let _lock = RuntimeLock::acquire(&runtime)?;
-        let managed = fs::canonicalize(managed_cores_path()?)
-            .context("Proxyctl managed-core directory is unavailable; refusing to update a managed core")?;
+        let managed = fs::canonicalize(managed_cores_path()?).context(
+            "Proxyctl managed-core directory is unavailable; refusing to update a managed core",
+        )?;
         if state_path.exists() {
             let state: ActiveProcess = serde_json::from_slice(&fs::read(&state_path)?)
                 .context("activation state is corrupt; refusing to update a managed core")?;
