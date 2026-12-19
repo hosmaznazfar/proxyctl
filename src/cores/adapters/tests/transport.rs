@@ -612,6 +612,40 @@ fn xray_accepts_v2rayn_socks_mux_and_unsafe_tls_fingerprint() {
 }
 
 #[test]
+fn mihomo_applies_xray_default_xhttp_padding_header() {
+    let extra = r#"{"xPaddingObfsMode":true,"xPaddingPlacement":"queryInHeader","xPaddingKey":"stream","xPaddingMethod":"tokenish"}"#;
+    let encoded = url::form_urlencoded::byte_serialize(extra.as_bytes()).collect::<String>();
+    let node = parse_proxy_url(&format!(
+        "vless://11111111-1111-4111-8111-111111111111@example.com:443?type=xhttp&extra={encoded}"
+    ))
+    .unwrap();
+
+    let generated = adapter(CoreId::Mihomo).generate_config(&node).unwrap();
+    let document: Value = serde_json::from_slice(&generated.content).unwrap();
+    assert_eq!(
+        document["proxies"][0]["xhttp-opts"]["x-padding-header"],
+        "X-Padding"
+    );
+
+    let explicit_extra = r#"{"xPaddingObfsMode":true,"xPaddingPlacement":"queryInHeader","xPaddingHeader":"X-Custom-Padding"}"#;
+    let explicit_encoded =
+        url::form_urlencoded::byte_serialize(explicit_extra.as_bytes()).collect::<String>();
+    let explicit_node = parse_proxy_url(&format!(
+        "vless://11111111-1111-4111-8111-111111111111@example.com:443?type=xhttp&extra={explicit_encoded}"
+    ))
+    .unwrap();
+    let explicit_generated = adapter(CoreId::Mihomo)
+        .generate_config(&explicit_node)
+        .unwrap();
+    let explicit_document: Value =
+        serde_json::from_slice(&explicit_generated.content).unwrap();
+    assert_eq!(
+        explicit_document["proxies"][0]["xhttp-opts"]["x-padding-header"],
+        "X-Custom-Padding"
+    );
+}
+
+#[test]
 fn xhttp_extra_rejects_malformed_or_unknown_fields() {
     let malformed = parse_proxy_url(
         "vless://11111111-1111-4111-8111-111111111111@example.com:443?type=xhttp&extra=not-json",
