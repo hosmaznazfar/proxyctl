@@ -567,14 +567,15 @@ mod tun_probe_target_tests {
 #[cfg(target_os = "linux")]
 fn spawn_orphan_fixture(
     managed_root: &Path,
+    core_name: &str,
     config: &Path,
     proxyctl_argv0: bool,
 ) -> (std::process::Child, PathBuf, u64) {
     use std::os::unix::fs::PermissionsExt;
 
-    let core_directory = managed_root.join("sing-box");
+    let core_directory = managed_root.join(core_name);
     fs::create_dir_all(&core_directory).unwrap();
-    let executable = core_directory.join("sing-box");
+    let executable = core_directory.join(core_name);
     if !executable.exists() {
         let source = find_program("tail").unwrap();
         fs::copy(source, &executable).unwrap();
@@ -617,7 +618,7 @@ fn stop_recovers_orphaned_managed_process_when_active_state_is_missing() {
     let config = runtime.join("active-91-sing-box-10909.json");
     fs::write(&config, b"{}").unwrap();
 
-    let (mut child, executable, ticks) = spawn_orphan_fixture(&managed_root, &config, true);
+    let (mut child, executable, ticks) = spawn_orphan_fixture(&managed_root, "sing-box", &config, true);
     assert!(matches_process(child.id(), &executable, ticks));
     assert!(!state_path.exists());
 
@@ -655,6 +656,39 @@ fn stop_recovers_orphan_even_if_its_runtime_config_was_already_removed() {
 
 #[cfg(target_os = "linux")]
 #[test]
+fn core_update_recovery_stops_only_orphans_for_the_selected_core() {
+    use tempfile::tempdir;
+    let dir = tempdir().unwrap();
+    let runtime = dir.path().join("runtime");
+    fs::create_dir_all(&runtime).unwrap();
+    let managed_root = dir.path().join("cores");
+    fs::create_dir_all(&managed_root).unwrap();
+    let managed_root = fs::canonicalize(managed_root).unwrap();
+
+    let sing_box_config = runtime.join("active-101-sing-box-10909.json");
+    let xray_config = runtime.join("active-102-xray-10909.json");
+    fs::write(&sing_box_config, b"{}").unwrap();
+    fs::write(&xray_config, b"{}").unwrap();
+
+    let (mut sing_box, sing_box_exe, sing_box_ticks) =
+        spawn_orphan_fixture(&managed_root, "sing-box", &sing_box_config, true);
+    let (mut xray, xray_exe, xray_ticks) =
+        spawn_orphan_fixture(&managed_root, "xray", &xray_config, true);
+
+    stop_orphaned_managed_core(&runtime, &managed_root, CoreId::SingBox).unwrap();
+
+    assert!(!matches_process(sing_box.id(), &sing_box_exe, sing_box_ticks));
+    assert!(matches_process(xray.id(), &xray_exe, xray_ticks));
+    assert!(!sing_box_config.exists());
+    assert!(xray_config.exists());
+
+    xray.kill().unwrap();
+    xray.wait().unwrap();
+    sing_box.wait().unwrap();
+}
+
+#[cfg(target_os = "linux")]
+#[test]
 fn orphan_recovery_ignores_processes_without_both_proxyctl_markers() {
     use tempfile::tempdir;
     let dir = tempdir().unwrap();
@@ -668,12 +702,12 @@ fn orphan_recovery_ignores_processes_without_both_proxyctl_markers() {
     let outside_config = dir.path().join("active-outside.json");
     fs::write(&outside_config, b"{}").unwrap();
     let (mut outside_child, outside_exe, outside_ticks) =
-        spawn_orphan_fixture(&managed_root, &outside_config, true);
+        spawn_orphan_fixture(&managed_root, "sing-box", &outside_config, true);
 
     let in_runtime_config = runtime.join("active-no-proxyctl-argv0.json");
     fs::write(&in_runtime_config, b"{}").unwrap();
     let (mut ordinary_child, ordinary_exe, ordinary_ticks) =
-        spawn_orphan_fixture(&managed_root, &in_runtime_config, false);
+        spawn_orphan_fixture(&managed_root, "sing-box", &in_runtime_config, false);
 
     stop_locked(&runtime, &state_path, &managed_root).unwrap();
 
