@@ -171,7 +171,7 @@ mod tests {
         assert!(
             warnings
                 .iter()
-                .any(|warning| warning.message.starts_with("Concord cannot apply")),
+                .any(|warning| warning.message.starts_with("concord cannot apply")),
             "Concord must remain incompatible because it cannot apply this link's XHTTP transport"
         );
     }
