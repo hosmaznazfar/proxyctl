@@ -351,3 +351,5 @@ The Phase 2 lifecycle baseline for the currently supported three cores has passe
 | 2026-12-19 | Phase 5 | Allowed Mihomo's supported XHTTP profile to run without the unsupported Xray-only FinalMask extension; cores lacking XHTTP remain incompatible, and a separate explicit warning is added next | `55c95c7c` | Focused compatibility and config-generation tests pending |
 
 | 2026-12-19 | Phase 5 | Added paired human-readable and developer-detail warnings when Mihomo runs the supported XHTTP profile while intentionally omitting Xray-only FinalMask; the diagnostic contains no imported values | `1d11e744` | Warning regression and native Mihomo validation pending |
+
+| 2026-12-19 | Phase 5 | Added a regression proving Mihomo generates XHTTP without FinalMask, emits a human/developer warning, and leaves Xray fully supported while sing-box and Concord remain incompatible | `915e01e0` | Focused regression pending |
