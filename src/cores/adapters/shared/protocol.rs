@@ -1062,6 +1062,26 @@ mod tests {
     use crate::parser::parse_proxy_url;
 
     #[test]
+    fn finalmask_must_be_a_structured_json_object() {
+        use crate::domain::OptionEntry;
+
+        let mut node = parse_proxy_url(
+            "vless://11111111-1111-4111-8111-111111111111@example.com:443?type=xhttp",
+        )
+        .unwrap();
+        node.option_entries.push(OptionEntry {
+            key: "finalmask".into(),
+            value: serde_json::json!({"tcp": {"fragment": {"packets": "1"}}}),
+        });
+        assert!(validate_common(&node).is_ok());
+
+        node.option_entries.last_mut().unwrap().value =
+            serde_json::Value::String("{not-json}".into());
+        let error = validate_common(&node).unwrap_err();
+        assert!(error.contains("FinalMask settings must be a JSON object"));
+    }
+
+    #[test]
     fn vless_tcp_header_type_none_is_supported() {
         let node = parse_proxy_url(
             "vless://11111111-1111-4111-8111-111111111111@example.com:443?encryption=none&security=reality&sni=example.com&fp=firefox&pbk=public-key&sid=abcd&type=tcp&headerType=none",
