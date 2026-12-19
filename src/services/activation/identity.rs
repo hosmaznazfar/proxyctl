@@ -29,6 +29,29 @@ pub(super) fn executable(pid: u32) -> Option<PathBuf> {
 pub(super) fn matches_process(pid: u32, expected: &Path, ticks: u64) -> bool {
     start_ticks(pid) == Some(ticks) && executable(pid).as_deref() == Some(expected)
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ProcessIdentity {
+    Exact,
+    DifferentProcess,
+    Unverifiable,
+}
+
+/// Distinguish an exited/reused PID from a still-live process whose identity
+/// no longer matches the persisted record. The latter must never be cleaned up
+/// as stale because it may still be the core holding the listener.
+#[cfg(target_os = "linux")]
+pub(super) fn classify_process(pid: u32, expected: &Path, ticks: u64) -> ProcessIdentity {
+    match start_ticks(pid) {
+        Some(actual_ticks) if actual_ticks != ticks => ProcessIdentity::DifferentProcess,
+        Some(_) => match executable(pid) {
+            Some(actual) if actual == expected => ProcessIdentity::Exact,
+            _ => ProcessIdentity::Unverifiable,
+        },
+        None if Path::new(&format!("/proc/{pid}")).exists() => ProcessIdentity::Unverifiable,
+        None => ProcessIdentity::DifferentProcess,
+    }
+}
 #[cfg(target_os = "linux")]
 pub(super) fn await_identity(pid: u32, expected: &Path, timeout: Duration) -> anyhow::Result<u64> {
     let start = Instant::now();
