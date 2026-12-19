@@ -390,3 +390,6 @@ The Phase 2 lifecycle baseline for the currently supported three cores has passe
 | 2026-12-19 | Phase 5 | Fixed the orphan-recovery compile error by owning the core-directory name before moving the executable path into the candidate record; removed an unnecessary mutable binding in the process fixture | `6203aa01`, `d99b1c4b` | Maintainer formatting and focused recovery tests pending |
 
 | 2026-12-19 | Phase 5 | Fixed the false-positive recovery fixture's `Text file busy` race by reusing its already-running test executable instead of copying over it for a second child | `7d3771db` | Focused recovery regression rerun pending |
+
+| 2026-12-19 | Phase 5 | Managed core setup/update now performs per-core orphan recovery under the activation lock before replacing that core; unrelated orphaned cores are not stopped | `f0794222` | Targeted regression added to prove selected-core isolation; local test pending |
+| 2026-12-19 | Phase 5 | Added regression coverage for updating one core while a different core has an orphaned process; only the selected core's orphan should be stopped and its config removed | `b540eee9` | Local test/format verification pending |
