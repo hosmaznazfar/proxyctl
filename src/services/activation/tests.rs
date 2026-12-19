@@ -166,6 +166,92 @@ fn process_identity_includes_start_ticks_and_executable() {
 }
 #[cfg(target_os = "linux")]
 #[test]
+fn process_identity_classification_distinguishes_reuse_from_uncertainty() {
+    let pid = std::process::id();
+    let exe = executable(pid).unwrap();
+    let ticks = start_ticks(pid).unwrap();
+
+    assert_eq!(
+        classify_process(pid, &exe, ticks),
+        ProcessIdentity::Exact
+    );
+    assert_eq!(
+        classify_process(pid, &exe, ticks.saturating_add(1)),
+        ProcessIdentity::DifferentProcess
+    );
+    assert_eq!(
+        classify_process(pid, Path::new("/definitely/not/the/current/executable"), ticks),
+        ProcessIdentity::Unverifiable
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn stop_retains_state_and_config_when_live_pid_executable_identity_changes() {
+    use tempfile::tempdir;
+    let dir = tempdir().unwrap();
+    let runtime = dir.path().join("runtime");
+    fs::create_dir_all(&runtime).unwrap();
+    let state_path = runtime.join("active.json");
+    let (managed, fake) = test_managed_root(dir.path());
+    let managed = fs::canonicalize(managed).unwrap();
+    let fake = fs::canonicalize(fake).unwrap();
+    let config = runtime.join("active-77-sing-box.json");
+    fs::write(&config, b"{}").unwrap();
+
+    let state = ActiveProcess {
+        pid: std::process::id(),
+        start_ticks: start_ticks(std::process::id()).unwrap(),
+        executable: fake,
+        config: config.clone(),
+        node_id: 77,
+        core: "sing-box".into(),
+        port: 10909,
+        tun: None,
+    };
+    fs::write(&state_path, serde_json::to_vec(&state).unwrap()).unwrap();
+
+    let error = stop_locked(&runtime, &state_path, &managed).unwrap_err();
+    assert!(error.to_string().contains("identity cannot be verified"));
+    assert!(state_path.exists(), "ownership record must be retained");
+    assert!(config.exists(), "runtime config must be retained");
+    assert!(start_ticks(std::process::id()).is_some());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn stop_cleans_state_for_a_reused_pid_without_signalling_the_new_process() {
+    use tempfile::tempdir;
+    let dir = tempdir().unwrap();
+    let runtime = dir.path().join("runtime");
+    fs::create_dir_all(&runtime).unwrap();
+    let state_path = runtime.join("active.json");
+    let (managed, fake) = test_managed_root(dir.path());
+    let managed = fs::canonicalize(managed).unwrap();
+    let fake = fs::canonicalize(fake).unwrap();
+    let config = runtime.join("active-78-sing-box.json");
+    fs::write(&config, b"{}").unwrap();
+
+    let state = ActiveProcess {
+        pid: std::process::id(),
+        start_ticks: start_ticks(std::process::id()).unwrap().saturating_add(1),
+        executable: fake,
+        config: config.clone(),
+        node_id: 78,
+        core: "sing-box".into(),
+        port: 10909,
+        tun: None,
+    };
+    fs::write(&state_path, serde_json::to_vec(&state).unwrap()).unwrap();
+
+    stop_locked(&runtime, &state_path, &managed).unwrap();
+    assert!(!state_path.exists());
+    assert!(!config.exists());
+    assert!(start_ticks(std::process::id()).is_some(), "the current process must not be signalled");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
 fn pidfd_stop_signals_only_the_verified_fake_process_instance() {
     // Use a bounded-duration sleeper rather than tail -f /dev/null. Some
     // environments or test runners can terminate follow-mode tail processes,
