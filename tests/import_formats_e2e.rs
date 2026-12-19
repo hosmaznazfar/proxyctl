@@ -709,7 +709,20 @@ fn hysteria_v1_native_singbox_and_mihomo_import_preserve_options() {
     assert_eq!(config["outbounds"][0]["up_mbps"], 100);
     assert_eq!(config["outbounds"][0]["disable_mtu_discovery"], true);
 
-    let mihomo = "proxies:\n  - name: hysteria-yaml\n    type: hysteria\n    server: mihomo-hysteria.fixture.invalid\n    port: 443\n    auth: synthetic-auth\n    up: "100"\n    down: "200"\n    obfs: synthetic-obfs\n    recv-window-conn: 8388608\n    disable-mtu-discovery: true\n    sni: tls.fixture.invalid\n    alpn: [hysteria]\n";
+    let mihomo = r#"proxies:
+  - name: hysteria-yaml
+    type: hysteria
+    server: mihomo-hysteria.fixture.invalid
+    port: 443
+    auth: synthetic-auth
+    up: "100"
+    down: "200"
+    obfs: synthetic-obfs
+    recv-window-conn: 8388608
+    disable-mtu-discovery: true
+    sni: tls.fixture.invalid
+    alpn: [hysteria]
+"#;
     let parsed = mihomo::parse_profile(mihomo).unwrap();
     assert_eq!(parsed.len(), 1);
     assert_eq!(parsed[0].protocol, proxyctl::domain::Protocol::Hysteria);
