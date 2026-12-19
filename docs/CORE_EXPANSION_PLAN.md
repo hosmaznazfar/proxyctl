@@ -355,3 +355,5 @@ The Phase 2 lifecycle baseline for the currently supported three cores has passe
 | 2026-12-19 | Phase 5 | Added a regression proving Mihomo generates XHTTP without FinalMask, emits a human/developer warning, and leaves Xray fully supported while sing-box and Concord remain incompatible | `915e01e0` | Focused regression pending |
 
 | 2026-12-19 | Phase 5 | Extended the regression to assert Xray receives the parsed FinalMask object in native `streamSettings.finalmask` alongside XHTTP, with no compatibility warning | `86348f92` | Focused regression pending |
+
+| 2026-12-19 | Phase 5 | Added a regression for valid structured FinalMask values and rejection of malformed string payloads before native config generation | `7a711d41` | Focused test pending |
