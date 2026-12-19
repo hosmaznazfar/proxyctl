@@ -866,7 +866,9 @@ pub(super) fn stop_locked(
                 libc::SIGTERM,
             )?;
             wait_exit(state.pid, state.start_ticks, Duration::from_secs(5));
-            if start_ticks(state.pid) == Some(state.start_ticks) {
+            if classify_process(state.pid, &state.executable, state.start_ticks)
+                == ProcessIdentity::Exact
+            {
                 signal_verified(
                     state.pid,
                     &state.executable,
@@ -876,7 +878,8 @@ pub(super) fn stop_locked(
                 wait_exit(state.pid, state.start_ticks, Duration::from_secs(5));
             }
             ensure!(
-                start_ticks(state.pid) != Some(state.start_ticks),
+                classify_process(state.pid, &state.executable, state.start_ticks)
+                    != ProcessIdentity::Exact,
                 "tracked core did not exit; state/config retained"
             );
             println!(
