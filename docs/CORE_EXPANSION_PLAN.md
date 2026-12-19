@@ -382,3 +382,7 @@ The Phase 2 lifecycle baseline for the currently supported three cores has passe
 | 2026-12-19 | Phase 5 | Matched Mihomo's XHTTP `queryInHeader` default to Xray by emitting `x-padding-header: X-Padding` only when the imported profile omits an explicit header | `373cda19` | Runtime validation succeeded with a manually supplied X-Padding header; adapter regression pending |
 
 | 2026-12-19 | Phase 5 | Added adapter regressions proving Mihomo supplies the `X-Padding` default for `queryInHeader` and preserves an explicitly configured custom header | `ead0bc86` | Maintainer's focused test and formatting verification pending |
+
+| 2026-12-19 | Phase 5 | Added conservative procfs recovery for loopback cores whose active state file is missing: require Proxyctl argv0, a canonical executable directly under the managed core tree, a matching start-time/executable identity, and a private runtime active-config argument; TUN lifecycle markers suppress this scan. Stop every verified orphan before removing referenced configs | `23058778` | Focused orphan-recovery and false-positive tests pending |
+
+| 2026-12-19 | Phase 5 | Added regressions for missing activation state, already-removed config files, and unrelated processes that lack either the managed executable or Proxyctl argv0 marker | `75aa50fa` | Maintainer formatting and focused lifecycle verification pending |
