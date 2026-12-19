@@ -564,7 +564,6 @@ mod tun_probe_target_tests {
     }
 }
 
-
 #[cfg(target_os = "linux")]
 fn spawn_orphan_fixture(
     managed_root: &Path,
@@ -593,8 +592,12 @@ fn spawn_orphan_fixture(
         .unwrap();
     let pid = child.id();
     let _ = set_process_comm(pid);
-    let ticks = await_identity(pid, &fs::canonicalize(&executable).unwrap(), Duration::from_secs(2))
-        .unwrap();
+    let ticks = await_identity(
+        pid,
+        &fs::canonicalize(&executable).unwrap(),
+        Duration::from_secs(2),
+    )
+    .unwrap();
     (child, fs::canonicalize(executable).unwrap(), ticks)
 }
 
@@ -612,8 +615,7 @@ fn stop_recovers_orphaned_managed_process_when_active_state_is_missing() {
     let config = runtime.join("active-91-sing-box-10909.json");
     fs::write(&config, b"{}").unwrap();
 
-    let (mut child, executable, ticks) =
-        spawn_orphan_fixture(&managed_root, &config, true);
+    let (mut child, executable, ticks) = spawn_orphan_fixture(&managed_root, &config, true);
     assert!(matches_process(child.id(), &executable, ticks));
     assert!(!state_path.exists());
 
@@ -639,8 +641,7 @@ fn stop_recovers_orphan_even_if_its_runtime_config_was_already_removed() {
     let config = runtime.join("active-92-mihomo-10909.json");
     fs::write(&config, b"{}").unwrap();
 
-    let (mut child, executable, ticks) =
-        spawn_orphan_fixture(&managed_root, &config, true);
+    let (mut child, executable, ticks) = spawn_orphan_fixture(&managed_root, &config, true);
     fs::remove_file(&config).unwrap();
 
     stop_locked(&runtime, &state_path, &managed_root).unwrap();
@@ -674,8 +675,16 @@ fn orphan_recovery_ignores_processes_without_both_proxyctl_markers() {
 
     stop_locked(&runtime, &state_path, &managed_root).unwrap();
 
-    assert!(matches_process(outside_child.id(), &outside_exe, outside_ticks));
-    assert!(matches_process(ordinary_child.id(), &ordinary_exe, ordinary_ticks));
+    assert!(matches_process(
+        outside_child.id(),
+        &outside_exe,
+        outside_ticks
+    ));
+    assert!(matches_process(
+        ordinary_child.id(),
+        &ordinary_exe,
+        ordinary_ticks
+    ));
     outside_child.kill().unwrap();
     outside_child.wait().unwrap();
     ordinary_child.kill().unwrap();

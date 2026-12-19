@@ -24,6 +24,8 @@ use constants::PROCESS_NAME;
 use identity::*;
 #[cfg(target_os = "linux")]
 use state::{ActiveProcess, core_from_session_name};
+#[cfg(target_os = "linux")]
+use std::os::unix::ffi::OsStrExt;
 use std::{
     fs,
     net::TcpListener,
@@ -31,8 +33,6 @@ use std::{
     process::{Command, Stdio},
     time::Duration,
 };
-#[cfg(target_os = "linux")]
-use std::os::unix::ffi::OsStrExt;
 #[cfg(test)]
 use std::{thread, time::Instant};
 #[cfg(target_os = "linux")]
@@ -841,9 +841,14 @@ pub(super) fn stop_locked(
     if !state_path.exists() {
         // A TUN generation has its own supervisor and recovery protocol. Never
         // infer loopback ownership from argv while that lifecycle is present.
-        if ["tun-session.json", "tun-previous.json", "tun-manifest.json", "tun-transaction-journal.json"]
-            .iter()
-            .any(|marker| runtime.join(marker).exists())
+        if [
+            "tun-session.json",
+            "tun-previous.json",
+            "tun-manifest.json",
+            "tun-transaction-journal.json",
+        ]
+        .iter()
+        .any(|marker| runtime.join(marker).exists())
         {
             println!("No tracked loopback core is active; TUN lifecycle state is present.");
             return Ok(());
@@ -959,7 +964,11 @@ fn discover_orphaned_managed_processes(
     let mut processes = Vec::new();
     for entry in fs::read_dir("/proc").context("cannot inspect Linux process table")? {
         let entry = entry?;
-        let Some(pid) = entry.file_name().to_str().and_then(|name| name.parse::<u32>().ok()) else {
+        let Some(pid) = entry
+            .file_name()
+            .to_str()
+            .and_then(|name| name.parse::<u32>().ok())
+        else {
             continue;
         };
         let Ok(command_line) = fs::read(entry.path().join("cmdline")) else {
@@ -1008,10 +1017,7 @@ fn discover_orphaned_managed_processes(
 }
 
 #[cfg(target_os = "linux")]
-fn orphan_command_line_still_matches(
-    process: &OrphanedManagedProcess,
-    runtime: &Path,
-) -> bool {
+fn orphan_command_line_still_matches(process: &OrphanedManagedProcess, runtime: &Path) -> bool {
     let Ok(command_line) = fs::read(format!("/proc/{}/cmdline", process.pid)) else {
         return false;
     };
@@ -1022,18 +1028,12 @@ fn orphan_command_line_still_matches(
     arguments.first().copied() == Some(PROCESS_NAME.as_bytes())
         && process_config_argument(&arguments, runtime) == Some(process.config.clone())
         && executable(process.pid).as_deref() == Some(process.executable.as_path())
-        && classify_process(
-            process.pid,
-            &process.executable,
-            process.start_ticks,
-        ) == ProcessIdentity::Exact
+        && classify_process(process.pid, &process.executable, process.start_ticks)
+            == ProcessIdentity::Exact
 }
 
 #[cfg(target_os = "linux")]
-fn stop_orphaned_managed_processes(
-    runtime: &Path,
-    managed_root: &Path,
-) -> anyhow::Result<()> {
+fn stop_orphaned_managed_processes(runtime: &Path, managed_root: &Path) -> anyhow::Result<()> {
     let runtime = fs::canonicalize(runtime).context("cannot resolve Proxyctl runtime directory")?;
     let processes = discover_orphaned_managed_processes(&runtime, managed_root)?;
     if processes.is_empty() {
@@ -1044,11 +1044,7 @@ fn stop_orphaned_managed_processes(
     // Stop every exact orphan before removing any referenced config. If one
     // process cannot be verified or terminated, preserve all remaining files.
     for process in &processes {
-        match classify_process(
-            process.pid,
-            &process.executable,
-            process.start_ticks,
-        ) {
+        match classify_process(process.pid, &process.executable, process.start_ticks) {
             ProcessIdentity::Exact => {
                 ensure!(
                     orphan_command_line_still_matches(process, &runtime),
@@ -1062,11 +1058,8 @@ fn stop_orphaned_managed_processes(
                     libc::SIGTERM,
                 )?;
                 wait_exit(process.pid, process.start_ticks, Duration::from_secs(5));
-                if classify_process(
-                    process.pid,
-                    &process.executable,
-                    process.start_ticks,
-                ) == ProcessIdentity::Exact
+                if classify_process(process.pid, &process.executable, process.start_ticks)
+                    == ProcessIdentity::Exact
                 {
                     ensure!(
                         orphan_command_line_still_matches(process, &runtime),
@@ -1082,11 +1075,8 @@ fn stop_orphaned_managed_processes(
                     wait_exit(process.pid, process.start_ticks, Duration::from_secs(5));
                 }
                 ensure!(
-                    classify_process(
-                        process.pid,
-                        &process.executable,
-                        process.start_ticks,
-                    ) != ProcessIdentity::Exact,
+                    classify_process(process.pid, &process.executable, process.start_ticks,)
+                        != ProcessIdentity::Exact,
                     "orphaned {} process PID {} did not exit; runtime files retained",
                     process.core,
                     process.pid
@@ -1102,8 +1092,9 @@ fn stop_orphaned_managed_processes(
 
     for process in &processes {
         if process.config.exists() {
-            fs::remove_file(&process.config)
-                .with_context(|| format!("could not remove orphaned {} runtime config", process.core))?;
+            fs::remove_file(&process.config).with_context(|| {
+                format!("could not remove orphaned {} runtime config", process.core)
+            })?;
         }
         println!(
             "Recovered orphaned Proxyctl-managed {} process (PID {}).",
