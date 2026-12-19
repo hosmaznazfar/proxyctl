@@ -645,7 +645,8 @@ fn stop_recovers_orphan_even_if_its_runtime_config_was_already_removed() {
     let config = runtime.join("active-92-mihomo-10909.json");
     fs::write(&config, b"{}").unwrap();
 
-    let (mut child, executable, ticks) = spawn_orphan_fixture(&managed_root, &config, true);
+    let (mut child, executable, ticks) =
+        spawn_orphan_fixture(&managed_root, "mihomo", &config, true);
     fs::remove_file(&config).unwrap();
 
     stop_locked(&runtime, &state_path, &managed_root).unwrap();
