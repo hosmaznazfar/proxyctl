@@ -25,6 +25,7 @@ pub fn analyze_core_compatibility(node: &ProxyNode) -> Vec<ImportWarning> {
     let mut warnings = Vec::new();
     for core in CoreId::ALL {
         let compatibility = adapter(core).compatibility(node);
+        let is_supported = compatibility.is_supported();
         let message = match compatibility.status {
             CompatibilityStatus::Supported => None,
             CompatibilityStatus::Unsupported => Some(format!(
@@ -62,7 +63,7 @@ pub fn analyze_core_compatibility(node: &ProxyNode) -> Vec<ImportWarning> {
             });
         }
         if core == CoreId::Mihomo
-            && compatibility.is_supported()
+            && is_supported
             && (node.option("finalmask").is_some()
                 || node.option("fm").is_some()
                 || node.options.contains_key("finalmask")
