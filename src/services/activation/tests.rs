@@ -584,7 +584,7 @@ fn spawn_orphan_fixture(
     if proxyctl_argv0 {
         configure_process_identity(&mut command);
     }
-    let mut child = command
+    let child = command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
