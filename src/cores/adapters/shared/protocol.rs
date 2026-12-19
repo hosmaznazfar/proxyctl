@@ -441,6 +441,11 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         | Protocol::Chain => &[],
     };
     reject_unknown_options(node, supported)?;
+    if let Some(finalmask) = node.option("finalmask")
+        && !finalmask.is_object()
+    {
+        return Err("FinalMask settings must be a JSON object".into());
+    }
     if node.protocol == Protocol::Vless
         && let Some(header_type) = option_string(node, "headerType")
         && header_type != "none"
