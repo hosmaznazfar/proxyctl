@@ -606,6 +606,29 @@ fn spawn_orphan_fixture(
 
 #[cfg(target_os = "linux")]
 #[test]
+fn status_reports_orphaned_managed_process_without_signalling_or_cleanup() {
+    use tempfile::tempdir;
+    let dir = tempdir().unwrap();
+    let runtime = dir.path().join("runtime");
+    fs::create_dir_all(&runtime).unwrap();
+    let managed_root = dir.path().join("cores");
+    fs::create_dir_all(&managed_root).unwrap();
+    let managed_root = fs::canonicalize(managed_root).unwrap();
+    let config = runtime.join("active-90-sing-box-10909.json");
+    fs::write(&config, b"{}").unwrap();
+
+    let (mut child, executable, ticks) =
+        spawn_orphan_fixture(&managed_root, "sing-box", &config, true);
+    assert!(report_orphaned_managed_status(&runtime, &managed_root).unwrap());
+    assert!(matches_process(child.id(), &executable, ticks));
+    assert!(config.exists());
+
+    child.kill().unwrap();
+    child.wait().unwrap();
+}
+
+#[cfg(target_os = "linux")]
+#[test]
 fn stop_recovers_orphaned_managed_process_when_active_state_is_missing() {
     use tempfile::tempdir;
     let dir = tempdir().unwrap();
