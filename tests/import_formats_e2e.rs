@@ -729,7 +729,7 @@ fn hysteria_v1_native_singbox_and_mihomo_import_preserve_options() {
     assert_eq!(parsed[0].option("up_mbps").unwrap(), "100");
     let generated = adapter(CoreId::Mihomo).generate_config(&parsed[0]).unwrap();
     let config: serde_json::Value = serde_json::from_slice(&generated.content).unwrap();
-    assert_eq!(config["proxies"][0]["up"], 100);
+    assert_eq!(config["proxies"][0]["up"], "100");
     assert_eq!(config["proxies"][0]["disable-mtu-discovery"], true);
 }
 
