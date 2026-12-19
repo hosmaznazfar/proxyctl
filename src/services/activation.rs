@@ -314,18 +314,9 @@ pub fn status() -> anyhow::Result<()> {
         } else {
             #[cfg(target_os = "linux")]
             {
-                let managed_path = managed_cores_path()?;
-                match fs::canonicalize(&managed_path) {
-                    Ok(managed) => {
-                        if report_orphaned_managed_status(&runtime, &managed)? {
-                            return Ok(());
-                        }
-                    }
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-                    Err(error) => {
-                        return Err(error).context(
-                            "cannot resolve Proxyctl managed-core directory for status",
-                        );
+                if let Some(managed) = managed_root_for_status(&managed_cores_path()?)? {
+                    if report_orphaned_managed_status(&runtime, &managed)? {
+                        return Ok(());
                     }
                 }
             }
@@ -947,6 +938,15 @@ pub(super) fn stop_locked(
     fs::remove_file(state_path)?;
     Ok(())
 }
+#[cfg(target_os = "linux")]
+fn managed_root_for_status(path: &Path) -> anyhow::Result<Option<PathBuf>> {
+    match fs::canonicalize(path) {
+        Ok(path) => Ok(Some(path)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error).context("cannot resolve Proxyctl managed-core directory for status"),
+    }
+}
+
 #[cfg(target_os = "linux")]
 fn report_orphaned_managed_status(runtime: &Path, managed_root: &Path) -> anyhow::Result<bool> {
     let orphans = discover_orphaned_managed_processes(runtime, managed_root)?;
