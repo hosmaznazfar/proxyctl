@@ -242,7 +242,10 @@ impl CoreAdapter for ConcordAdapter {
             }
             if !matches!(
                 super::shared::normalize_transport(node),
-                Ok(crate::domain::Transport { kind: crate::domain::TransportKind::Tcp, .. })
+                Ok(crate::domain::Transport {
+                    kind: crate::domain::TransportKind::Tcp,
+                    ..
+                })
             ) {
                 return Compatibility::unsupported(
                     "Concord VMess adapter currently supports TCP transport only",
@@ -373,8 +376,15 @@ mod tests {
             "vless://11111111-1111-4111-8111-111111111111@example.com:443?security=tls&type=tcp&headerType=none&encryption=none",
         )
         .unwrap();
-        assert!(ConcordAdapter.compatibility(&plain_tcp_defaults).is_supported());
-        assert_eq!(ConcordAdapter.tun_attachment_mode(), TunAttachmentMode::Unsupported);
+        assert!(
+            ConcordAdapter
+                .compatibility(&plain_tcp_defaults)
+                .is_supported()
+        );
+        assert_eq!(
+            ConcordAdapter.tun_attachment_mode(),
+            TunAttachmentMode::Unsupported
+        );
         assert_eq!(
             ConcordAdapter.activation_args(Path::new("profile.json"))[0]
                 .to_str()

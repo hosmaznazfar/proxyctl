@@ -35,9 +35,7 @@ fn vmess_alter_id(node: &ProxyNode) -> Result<Option<u32>, String> {
         .transpose()
 }
 
-pub(crate) fn finalmask_options(
-    node: &ProxyNode,
-) -> Result<Option<serde_json::Value>, String> {
+pub(crate) fn finalmask_options(node: &ProxyNode) -> Result<Option<serde_json::Value>, String> {
     let entries = node
         .option_entries
         .iter()
@@ -57,7 +55,9 @@ pub(crate) fn finalmask_options(
         let canonical = node.options.get("finalmask");
         let alias = node.options.get("fm");
         if canonical.is_some() && alias.is_some() {
-            return Err("FinalMask option is repeated or supplied through conflicting aliases".into());
+            return Err(
+                "FinalMask option is repeated or supplied through conflicting aliases".into(),
+            );
         }
         let Some(raw) = canonical.or(alias) else {
             return Ok(None);

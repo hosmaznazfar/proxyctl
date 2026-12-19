@@ -315,9 +315,7 @@ impl CoreAdapter for XrayAdapter {
             outbound["streamSettings"]["security"] = json!("tls");
             outbound["streamSettings"]["tlsSettings"] = serde_json::Value::Object(tls_settings);
         }
-        if let Some(finalmask) =
-            finalmask_options(node).map_err(anyhow::Error::msg)?
-        {
+        if let Some(finalmask) = finalmask_options(node).map_err(anyhow::Error::msg)? {
             outbound["streamSettings"]["finalmask"] = finalmask;
         }
         json_config(json!({"outbounds":[outbound]}))
