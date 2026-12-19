@@ -316,19 +316,7 @@ pub fn status() -> anyhow::Result<()> {
             {
                 let managed = fs::canonicalize(managed_cores_path()?)
                     .context("cannot resolve Proxyctl managed-core directory for status")?;
-                let orphans = discover_orphaned_managed_processes(&runtime, &managed)?;
-                if !orphans.is_empty() {
-                    println!("Proxyctl session: orphaned managed core process(es) detected.");
-                    println!("Activation state: missing; no process was signalled.");
-                    for process in orphans {
-                        println!(
-                            "Core: {} | PID: {} | Runtime config: {}",
-                            process.core,
-                            process.pid,
-                            process.config.display()
-                        );
-                    }
-                    println!("Run 'proxyctl stop' to recover these loopback processes.");
+                if report_orphaned_managed_status(&runtime, &managed)? {
                     return Ok(());
                 }
             }
@@ -950,6 +938,26 @@ pub(super) fn stop_locked(
     fs::remove_file(state_path)?;
     Ok(())
 }
+#[cfg(target_os = "linux")]
+fn report_orphaned_managed_status(runtime: &Path, managed_root: &Path) -> anyhow::Result<bool> {
+    let orphans = discover_orphaned_managed_processes(runtime, managed_root)?;
+    if orphans.is_empty() {
+        return Ok(false);
+    }
+    println!("Proxyctl session: orphaned managed core process(es) detected.");
+    println!("Activation state: missing; no process was signalled.");
+    for process in orphans {
+        println!(
+            "Core: {} | PID: {} | Runtime config: {}",
+            process.core,
+            process.pid,
+            process.config.display()
+        );
+    }
+    println!("Run 'proxyctl stop' to recover these loopback processes.");
+    Ok(true)
+}
+
 #[cfg(target_os = "linux")]
 #[derive(Debug)]
 struct OrphanedManagedProcess {
