@@ -996,7 +996,11 @@ fn discover_orphaned_managed_processes(
         if core_directory.parent() != Some(managed_root) {
             continue;
         }
-        let Some(core) = core_directory.file_name().and_then(|name| name.to_str()) else {
+        let Some(core) = core_directory
+            .file_name()
+            .and_then(|name| name.to_str())
+            .map(str::to_owned)
+        else {
             continue;
         };
         let Some(start_ticks) = start_ticks(pid) else {
@@ -1010,7 +1014,7 @@ fn discover_orphaned_managed_processes(
             start_ticks,
             executable,
             config,
-            core: core.to_owned(),
+            core,
         });
     }
     Ok(processes)
