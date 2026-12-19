@@ -273,6 +273,7 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         "protocol",
         "fast_open",
         "hop_interval",
+        "hop-interval",
         "sni",
         "security",
         "tls",
