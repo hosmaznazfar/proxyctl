@@ -540,13 +540,20 @@ fn xray_preserves_v2rayn_finalmask_and_extended_grpc_settings() {
         xhttp_document["outbounds"][0]["streamSettings"]["xhttpSettings"]["extra"]["xPaddingBytes"],
         "100-1000"
     );
-    for core in [CoreId::SingBox, CoreId::Mihomo] {
-        assert_eq!(
-            adapter(core).compatibility(&xhttp).status,
-            CompatibilityStatus::Unsupported,
-            "{core} must not silently discard Xray finalmask"
-        );
-    }
+    assert_eq!(
+        adapter(CoreId::SingBox).compatibility(&xhttp).status,
+        CompatibilityStatus::Unsupported,
+        "sing-box must not silently discard Xray FinalMask"
+    );
+    assert_eq!(
+        adapter(CoreId::Mihomo).compatibility(&xhttp).status,
+        CompatibilityStatus::Supported,
+        "Mihomo may run the base XHTTP profile; import reporting warns that FinalMask is omitted"
+    );
+    let mihomo_config = adapter(CoreId::Mihomo).generate_config(&xhttp).unwrap();
+    let mihomo_document: Value = serde_json::from_slice(&mihomo_config.content).unwrap();
+    assert_eq!(mihomo_document["proxies"][0]["network"], "xhttp");
+    assert!(mihomo_document["proxies"][0].get("finalmask").is_none());
 
     let mut grpc = parse_proxy_url(
         "vless://11111111-1111-4111-8111-111111111111@example.com:443?type=grpc&serviceName=proxy.Service",
