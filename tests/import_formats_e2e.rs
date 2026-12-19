@@ -687,7 +687,13 @@ fn hysteria_v1_uri_and_native_imports_generate_supported_core_configs() {
         } else {
             "up"
         };
-        assert_eq!(proxy[up_key], 100);
+        let expected_up = if core == CoreId::SingBox {
+            serde_json::json!(100)
+        } else {
+            // Mihomo's Hysteria schema represents bandwidth as a string.
+            serde_json::json!("100")
+        };
+        assert_eq!(proxy[up_key], expected_up);
     }
 }
 
@@ -703,7 +709,7 @@ fn hysteria_v1_native_singbox_and_mihomo_import_preserve_options() {
     assert_eq!(config["outbounds"][0]["up_mbps"], 100);
     assert_eq!(config["outbounds"][0]["disable_mtu_discovery"], true);
 
-    let mihomo = "proxies:\n  - name: hysteria-yaml\n    type: hysteria\n    server: mihomo-hysteria.fixture.invalid\n    port: 443\n    auth: synthetic-auth\n    up: 100\n    down: 200\n    obfs: synthetic-obfs\n    recv-window-conn: 8388608\n    disable-mtu-discovery: true\n    sni: tls.fixture.invalid\n    alpn: [hysteria]\n";
+    let mihomo = "proxies:\n  - name: hysteria-yaml\n    type: hysteria\n    server: mihomo-hysteria.fixture.invalid\n    port: 443\n    auth: synthetic-auth\n    up: "100"\n    down: "200"\n    obfs: synthetic-obfs\n    recv-window-conn: 8388608\n    disable-mtu-discovery: true\n    sni: tls.fixture.invalid\n    alpn: [hysteria]\n";
     let parsed = mihomo::parse_profile(mihomo).unwrap();
     assert_eq!(parsed.len(), 1);
     assert_eq!(parsed[0].protocol, proxyctl::domain::Protocol::Hysteria);
