@@ -63,7 +63,7 @@ pub fn analyze_core_compatibility(node: &ProxyNode) -> Vec<ImportWarning> {
         }
         if core == CoreId::Mihomo
             && compatibility.is_supported()
-            && node.option("finalmask").is_some()
+            && (node.option("finalmask").is_some() || node.option("fm").is_some() || node.options.contains_key("finalmask") || node.options.contains_key("fm"))
         {
             warnings.push(ImportWarning {
                 source: ImportWarningSource::CoreCompatibility,
@@ -96,11 +96,14 @@ mod tests {
         )
         .unwrap();
         node.option_entries.push(OptionEntry {
-            key: "finalmask".into(),
-            value: serde_json::json!({
-                "tcp": {"fragment": {"packets": "1"}},
-                "udp": {"noise": [{"type": "str", "packet": "10", "delay": "1", "randRange": "0-255"}]}
-            }),
+            key: "fm".into(),
+            value: serde_json::Value::String(
+                serde_json::json!({
+                    "tcp": {"fragment": {"packets": "1"}},
+                    "udp": {"noise": [{"type": "str", "packet": "10", "delay": "1", "randRange": "0-255"}]}
+                })
+                .to_string(),
+            ),
         });
 
         let warnings = analyze_core_compatibility(&node);
@@ -120,7 +123,10 @@ mod tests {
         assert_eq!(xray_config["outbounds"][0]["streamSettings"]["network"], "xhttp");
         assert_eq!(
             xray_config["outbounds"][0]["streamSettings"]["finalmask"],
-            node.option("finalmask").unwrap()
+            serde_json::json!({
+                "tcp": {"fragment": {"packets": "1"}},
+                "udp": {"noise": [{"type": "str", "packet": "10", "delay": "1", "randRange": "0-255"}]}
+            })
         );
 
         let generated = adapter(CoreId::Mihomo).generate_config(&node).unwrap();
