@@ -88,6 +88,50 @@ mod tests {
 
     #[cfg(feature = "import-share-link")]
     #[test]
+    fn mihomo_runs_xhttp_with_an_explicit_warning_when_finalmask_is_omitted() {
+        use crate::domain::OptionEntry;
+
+        let mut node = parse_proxy_url(
+            "vless://11111111-1111-4111-8111-111111111111@example.test:443?type=xhttp&mode=auto&path=%2Fstream&extra=%7B%7D",
+        )
+        .unwrap();
+        node.option_entries.push(OptionEntry {
+            key: "finalmask".into(),
+            value: serde_json::json!({
+                "tcp": {"fragment": {"packets": "1"}},
+                "udp": {"noise": [{"type": "str", "packet": "10", "delay": "1", "randRange": "0-255"}]}
+            }),
+        });
+
+        let warnings = analyze_core_compatibility(&node);
+        let mihomo_warning = warnings
+            .iter()
+            .find(|warning| warning.message.starts_with("Mihomo can use this XHTTP link"))
+            .expect("Mihomo FinalMask omission warning");
+        assert_eq!(mihomo_warning.source, ImportWarningSource::CoreCompatibility);
+        assert_eq!(mihomo_warning.category, ImportWarningCategory::UnsupportedSettings);
+        assert_eq!(mihomo_warning.severity, WarningSeverity::Warning);
+        assert!(mihomo_warning.developer_detail.as_deref().unwrap().contains("streamSettings.finalmask"));
+        assert!(!warnings.iter().any(|warning| warning.message.starts_with("Xray ")));
+
+        let generated = adapter(CoreId::Mihomo).generate_config(&node).unwrap();
+        let config: serde_json::Value = serde_json::from_slice(&generated.content).unwrap();
+        assert_eq!(config["proxies"][0]["network"], "xhttp");
+        assert_eq!(config["proxies"][0]["xhttp-opts"]["mode"], "auto");
+        assert!(config["proxies"][0].get("finalmask").is_none());
+
+        assert!(
+            warnings.iter().any(|warning| warning.message.starts_with("sing-box cannot apply")),
+            "sing-box must remain incompatible because it cannot apply this link's XHTTP transport"
+        );
+        assert!(
+            warnings.iter().any(|warning| warning.message.starts_with("Concord cannot apply")),
+            "Concord must remain incompatible because it cannot apply this link's XHTTP transport"
+        );
+    }
+
+    #[cfg(feature = "import-share-link")]
+    #[test]
     fn warns_about_disabled_certificate_verification_without_echoing_secrets() {
         let node = parse_proxy_url(
             "trojan://super-secret@example.test:443?security=tls&allowInsecure=true",
