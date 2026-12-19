@@ -61,6 +61,20 @@ pub fn analyze_core_compatibility(node: &ProxyNode) -> Vec<ImportWarning> {
                 importer_id: Some("proxyctl-core-compatibility".into()),
             });
         }
+        if core == CoreId::Mihomo
+            && compatibility.is_supported()
+            && node.option("finalmask").is_some()
+        {
+            warnings.push(ImportWarning {
+                source: ImportWarningSource::CoreCompatibility,
+                category: ImportWarningCategory::UnsupportedSettings,
+                severity: WarningSeverity::Warning,
+                message: "Mihomo can use this XHTTP link, but its Xray-specific FinalMask packet-fragmentation and UDP-noise settings will be omitted. The connection may behave differently.".into(),
+                developer_detail: Some("Mihomo's adapter maps the XHTTP transport and supported XHTTP extra settings, but it has no native Xray streamSettings.finalmask mapping. The FinalMask object is intentionally not serialized; imported values are not included in this diagnostic.".into()),
+                location: None,
+                importer_id: Some("proxyctl-core-compatibility".into()),
+            });
+        }
     }
     warnings
 }
