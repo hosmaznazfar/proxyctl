@@ -35,6 +35,59 @@ fn vmess_alter_id(node: &ProxyNode) -> Result<Option<u32>, String> {
         .transpose()
 }
 
+pub(crate) fn finalmask_options(
+    node: &ProxyNode,
+) -> Result<Option<serde_json::Value>, String> {
+    let entries = node
+        .option_entries
+        .iter()
+        .filter(|entry| matches!(entry.key.as_str(), "finalmask" | "fm"))
+        .collect::<Vec<_>>();
+    if entries.len() > 1 {
+        return Err("FinalMask option is repeated or supplied through conflicting aliases".into());
+    }
+
+    let source = if let Some(entry) = entries.first() {
+        Some(&entry.value)
+    } else if node.option_entries.is_empty() {
+        let canonical = node.options.get("finalmask");
+        let alias = node.options.get("fm");
+        if canonical.is_some() && alias.is_some() {
+            return Err("FinalMask option is repeated or supplied through conflicting aliases".into());
+        }
+        canonical.or(alias).map(|value| {
+            // The legacy map stores every option as text.
+            // Parse it below using the same path as URI option entries.
+            // This local value is handled separately to avoid borrowing a temporary.
+            value
+        }).map(|_| unreachable!())
+    } else {
+        None
+    };
+
+    let parsed = if let Some(value) = source {
+        match value {
+            serde_json::Value::String(raw) => serde_json::from_str(raw)
+                .map_err(|_| "FinalMask settings contain malformed JSON".to_owned())?,
+            value => value.clone(),
+        }
+    } else if node.option_entries.is_empty() {
+        if let Some(raw) = node.options.get("finalmask").or_else(|| node.options.get("fm")) {
+            serde_json::from_str::<serde_json::Value>(raw)
+                .map_err(|_| "FinalMask settings contain malformed JSON".to_owned())?
+        } else {
+            return Ok(None);
+        }
+    } else {
+        return Ok(None);
+    };
+
+    if !parsed.is_object() {
+        return Err("FinalMask settings must be a JSON object".into());
+    }
+    Ok(Some(parsed))
+}
+
 pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
     if node.server.is_empty() || node.port == 0 {
         return Err("server and port must be valid".into());
@@ -117,6 +170,7 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         "restls_opts",
         "jls_opts",
         "finalmask",
+        "fm",
         "grpcIdleTimeout",
         "grpcHealthCheckTimeout",
         "grpcInitialWindowsSize",
@@ -441,11 +495,7 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         | Protocol::Chain => &[],
     };
     reject_unknown_options(node, supported)?;
-    if let Some(finalmask) = node.option("finalmask")
-        && !finalmask.is_object()
-    {
-        return Err("FinalMask settings must be a JSON object".into());
-    }
+    let _ = finalmask_options(node)?;
     if node.protocol == Protocol::Vless
         && let Some(header_type) = option_string(node, "headerType")
         && header_type != "none"
