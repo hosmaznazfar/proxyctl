@@ -263,6 +263,7 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
     const HYSTERIA_OPTIONS: &[&str] = &[
         "auth",
         "auth_str",
+        "ports",
         "obfs",
         "up_mbps",
         "down_mbps",
@@ -270,6 +271,8 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         "recv_window",
         "disable_mtu_discovery",
         "protocol",
+        "fast_open",
+        "hop_interval",
         "sni",
         "security",
         "tls",
@@ -922,15 +925,28 @@ pub(crate) fn validate_common(node: &ProxyNode) -> Result<(), String> {
         }
     }
     if node.protocol == Protocol::Hysteria {
-        for key in ["up_mbps", "down_mbps", "recv_window_conn", "recv_window"] {
+        for key in ["recv_window_conn", "recv_window", "hop_interval"] {
             if option_string(node, key).is_some_and(|value| value.parse::<u64>().is_err()) {
                 return Err(format!("Hysteria {key} must be an unsigned integer"));
             }
         }
-        if option_string(node, "disable_mtu_discovery")
-            .is_some_and(|v| !["true", "false"].contains(&v))
-        {
-            return Err("Hysteria disable_mtu_discovery must be true or false".into());
+        for key in ["up_mbps", "down_mbps"] {
+            if option_string(node, key).is_some_and(|value| {
+                let mut parts = value.split_whitespace();
+                let amount = parts.next().and_then(|part| part.parse::<f64>().ok());
+                amount.is_none_or(|amount| !amount.is_finite() || amount <= 0.0)
+                    || parts.next().is_some_and(|unit| {
+                        unit.is_empty() || unit.chars().any(char::is_control)
+                    })
+                    || parts.next().is_some()
+            }) {
+                return Err(format!("Hysteria {key} must be a positive bandwidth value"));
+            }
+        }
+        for key in ["disable_mtu_discovery", "fast_open"] {
+            if option_string(node, key).is_some_and(|value| !["true", "false"].contains(&value)) {
+                return Err(format!("Hysteria {key} must be true or false"));
+            }
         }
         if option_string(node, "protocol")
             .is_some_and(|v| !["udp", "wechat-video", "faketcp"].contains(&v))
