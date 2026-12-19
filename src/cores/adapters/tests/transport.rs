@@ -637,8 +637,7 @@ fn mihomo_applies_xray_default_xhttp_padding_header() {
     let explicit_generated = adapter(CoreId::Mihomo)
         .generate_config(&explicit_node)
         .unwrap();
-    let explicit_document: Value =
-        serde_json::from_slice(&explicit_generated.content).unwrap();
+    let explicit_document: Value = serde_json::from_slice(&explicit_generated.content).unwrap();
     assert_eq!(
         explicit_document["proxies"][0]["xhttp-opts"]["x-padding-header"],
         "X-Custom-Padding"

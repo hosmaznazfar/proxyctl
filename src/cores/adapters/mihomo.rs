@@ -677,7 +677,9 @@ impl CoreAdapter for MihomoAdapter {
                 }
                 // Xray defaults this header when queryInHeader padding is enabled.
                 // Mihomo needs the header name explicitly to construct the request.
-                if extra.get("xPaddingPlacement").and_then(serde_json::Value::as_str)
+                if extra
+                    .get("xPaddingPlacement")
+                    .and_then(serde_json::Value::as_str)
                     == Some("queryInHeader")
                     && !extra.contains_key("xPaddingHeader")
                 {
