@@ -4,7 +4,7 @@ use crate::domain::{Protocol, ProxyNode, TransportKind};
 
 use super::{
     options::{option_string, shadowsocks_plugin},
-    protocol::validate_common,
+    protocol::{finalmask_options, validate_common},
     tls::{reality_options, tls_options},
     transport::normalize_transport,
     types::Compatibility,
@@ -161,12 +161,16 @@ pub(crate) fn validate_for_core(
             "{core} does not support the Xray-only TLS fingerprints"
         )));
     }
-    if node.option("finalmask").is_some() && !capabilities.xray_finalmask {
+    if finalmask_options(node)
+        .map_err(compatibility_failure)?
+        .is_some()
+        && !capabilities.xray_finalmask
+    {
         // Mihomo supports this link's XHTTP transport but not Xray's optional
         // FinalMask extension. Permit the base XHTTP profile; import reporting
         // emits an explicit warning that FinalMask is omitted.
-        let can_run_without_finalmask = capabilities.xhttp
-            && option_string(node, "type") == Some("xhttp");
+        let can_run_without_finalmask =
+            capabilities.xhttp && option_string(node, "type") == Some("xhttp");
         if !can_run_without_finalmask {
             return Err(Compatibility::unsupported(format!(
                 "{core} does not support this XHTTP transport and Xray FinalMask settings"
