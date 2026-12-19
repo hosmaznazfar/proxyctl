@@ -12,14 +12,36 @@ use anyhow::ensure;
 pub(super) const WAIT: Duration = Duration::from_secs(10);
 const IDENTITY_POLL: Duration = Duration::from_millis(100);
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ProcessSnapshot {
+    state: char,
+    start_ticks: u64,
+}
+
+fn parse_process_stat(stat: &str) -> Option<ProcessSnapshot> {
+    let fields = stat.get(stat.rfind(')')? + 2..)?.split_whitespace();
+    let mut fields = fields;
+    let state = fields.next()?.chars().next()?;
+    let start_ticks = fields.nth(18)?.parse().ok()?;
+    Some(ProcessSnapshot { state, start_ticks })
+}
+
+#[cfg(target_os = "linux")]
+fn process_snapshot(pid: u32) -> Option<ProcessSnapshot> {
+    let stat = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    parse_process_stat(&stat)
+}
+
 #[cfg(target_os = "linux")]
 pub(super) fn start_ticks(pid: u32) -> Option<u64> {
-    let stat = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-    stat.get(stat.rfind(')')? + 2..)?
-        .split_whitespace()
-        .nth(19)?
-        .parse()
-        .ok()
+    process_snapshot(pid).map(|snapshot| snapshot.start_ticks)
+}
+
+#[cfg(target_os = "linux")]
+fn process_is_running(pid: u32, ticks: u64) -> bool {
+    process_snapshot(pid).is_some_and(|snapshot| {
+        snapshot.start_ticks == ticks && snapshot.state != 'Z' && snapshot.state != 'X'
+    })
 }
 #[cfg(target_os = "linux")]
 pub(super) fn executable(pid: u32) -> Option<PathBuf> {
@@ -44,6 +66,7 @@ pub(super) enum ProcessIdentity {
 pub(super) fn classify_process(pid: u32, expected: &Path, ticks: u64) -> ProcessIdentity {
     match start_ticks(pid) {
         Some(actual_ticks) if actual_ticks != ticks => ProcessIdentity::DifferentProcess,
+        Some(_) if !process_is_running(pid, ticks) => ProcessIdentity::DifferentProcess,
         Some(_) => match executable(pid) {
             Some(actual) if actual == expected => ProcessIdentity::Exact,
             _ => ProcessIdentity::Unverifiable,
@@ -52,6 +75,26 @@ pub(super) fn classify_process(pid: u32, expected: &Path, ticks: u64) -> Process
         None => ProcessIdentity::DifferentProcess,
     }
 }
+#[cfg(test)]
+mod stat_tests {
+    use super::*;
+
+    #[test]
+    fn parses_linux_process_state_and_start_ticks() {
+        let stat = "42 (proxyctl-core) S 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 987654 20";
+        assert_eq!(
+            parse_process_stat(stat),
+            Some(ProcessSnapshot {
+                state: 'S',
+                start_ticks: 987654
+            })
+        );
+        let zombie = stat.replacen(") S ", ") Z ", 1);
+        assert_eq!(parse_process_stat(&zombie).unwrap().state, 'Z');
+        assert!(parse_process_stat("malformed stat").is_none());
+    }
+}
+
 #[cfg(target_os = "linux")]
 pub(super) fn await_identity(pid: u32, expected: &Path, timeout: Duration) -> anyhow::Result<u64> {
     let start = Instant::now();
@@ -94,7 +137,7 @@ pub(super) fn await_listener(
 #[cfg(target_os = "linux")]
 pub(super) fn wait_exit(pid: u32, ticks: u64, timeout: Duration) {
     let start = Instant::now();
-    while start_ticks(pid) == Some(ticks) && start.elapsed() < timeout {
+    while process_is_running(pid, ticks) && start.elapsed() < timeout {
         thread::sleep(IDENTITY_POLL);
     }
 }
