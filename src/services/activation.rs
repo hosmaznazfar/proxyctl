@@ -314,10 +314,19 @@ pub fn status() -> anyhow::Result<()> {
         } else {
             #[cfg(target_os = "linux")]
             {
-                let managed = fs::canonicalize(managed_cores_path()?)
-                    .context("cannot resolve Proxyctl managed-core directory for status")?;
-                if report_orphaned_managed_status(&runtime, &managed)? {
-                    return Ok(());
+                let managed_path = managed_cores_path()?;
+                match fs::canonicalize(&managed_path) {
+                    Ok(managed) => {
+                        if report_orphaned_managed_status(&runtime, &managed)? {
+                            return Ok(());
+                        }
+                    }
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(error) => {
+                        return Err(error).context(
+                            "cannot resolve Proxyctl managed-core directory for status",
+                        );
+                    }
                 }
             }
             println!("No active Proxyctl-managed session.");
