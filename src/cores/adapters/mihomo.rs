@@ -914,6 +914,47 @@ mod config_contract_tests {
     use crate::parser::parse_proxy_url;
 
     #[test]
+    fn hysteria_v1_imported_options_generate_native_mihomo_types() {
+        let yaml = r#"proxies:
+  - name: hysteria-v1
+    type: hysteria
+    server: hy1.fixture.invalid
+    port: 443
+    ports: 1000,2000-3000
+    auth-str: synthetic-auth
+    protocol: wechat-video
+    up: "30 Mbps"
+    down: "200 Mbps"
+    recv-window-conn: 12582912
+    recv-window: 52428800
+    fast-open: true
+    hop-interval: 17
+    disable-mtu-discovery: true
+"#;
+        let node = proxy_import::mihomo::parse_profile(yaml)
+            .unwrap()
+            .into_iter()
+            .next()
+            .unwrap();
+        let generated = MihomoAdapter.generate_config(&node).unwrap();
+        let document: serde_json::Value =
+            serde_json::from_slice(&generated.content).unwrap();
+        let proxy = &document["proxies"][0];
+
+        assert_eq!(proxy["auth-str"], "synthetic-auth");
+        assert!(proxy.get("auth").is_none());
+        assert_eq!(proxy["ports"], "1000,2000-3000");
+        assert_eq!(proxy["protocol"], "wechat-video");
+        assert_eq!(proxy["up"], "30 Mbps");
+        assert_eq!(proxy["down"], "200 Mbps");
+        assert_eq!(proxy["recv-window-conn"], 12582912);
+        assert_eq!(proxy["recv-window"], 52428800);
+        assert_eq!(proxy["fast-open"], true);
+        assert_eq!(proxy["hop-interval"], 17);
+        assert_eq!(proxy["disable-mtu-discovery"], true);
+    }
+
+    #[test]
     fn mihomo_activation_benchmark_and_tun_options_stay_core_native() {
         assert_eq!(
             super::MihomoAdapter.tun_attachment_mode(),
