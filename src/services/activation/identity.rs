@@ -37,11 +37,13 @@ pub(super) fn start_ticks(pid: u32) -> Option<u64> {
     process_snapshot(pid).map(|snapshot| snapshot.start_ticks)
 }
 
+fn snapshot_is_running(snapshot: ProcessSnapshot, ticks: u64) -> bool {
+    snapshot.start_ticks == ticks && snapshot.state != 'Z' && snapshot.state != 'X'
+}
+
 #[cfg(target_os = "linux")]
 fn process_is_running(pid: u32, ticks: u64) -> bool {
-    process_snapshot(pid).is_some_and(|snapshot| {
-        snapshot.start_ticks == ticks && snapshot.state != 'Z' && snapshot.state != 'X'
-    })
+    process_snapshot(pid).is_some_and(|snapshot| snapshot_is_running(snapshot, ticks))
 }
 #[cfg(target_os = "linux")]
 pub(super) fn executable(pid: u32) -> Option<PathBuf> {
@@ -90,7 +92,15 @@ mod stat_tests {
             })
         );
         let zombie = stat.replacen(") S ", ") Z ", 1);
-        assert_eq!(parse_process_stat(&zombie).unwrap().state, 'Z');
+        let zombie = parse_process_stat(&zombie).unwrap();
+        assert_eq!(zombie.state, 'Z');
+        assert!(!snapshot_is_running(zombie, 987654));
+        let dead = ProcessSnapshot {
+            state: 'X',
+            start_ticks: 987654,
+        };
+        assert!(!snapshot_is_running(dead, 987654));
+        assert!(!snapshot_is_running(zombie, 987655));
         assert!(parse_process_stat("malformed stat").is_none());
     }
 }
