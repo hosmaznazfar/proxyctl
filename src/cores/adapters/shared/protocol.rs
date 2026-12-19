@@ -1114,6 +1114,10 @@ mod tests {
         node.option_entries.last_mut().unwrap().value =
             serde_json::Value::String("{not-json}".into());
         let error = validate_common(&node).unwrap_err();
+        assert!(error.contains("FinalMask settings contain malformed JSON"));
+
+        node.option_entries.last_mut().unwrap().value = serde_json::json!([]);
+        let error = validate_common(&node).unwrap_err();
         assert!(error.contains("FinalMask settings must be a JSON object"));
     }
 
