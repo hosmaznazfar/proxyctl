@@ -401,3 +401,6 @@ The Phase 2 lifecycle baseline for the currently supported three cores has passe
 
 | 2026-12-19 | Phase 5 | `proxyctl status` now performs a read-only procfs scan when loopback activation state is absent and reports verified orphaned managed cores without signalling them or removing runtime configs | `834d5dcc`, `94ffefa3` | Read-only status regression pending |
 | 2026-12-19 | Phase 5 | Added regression coverage proving status detects an orphaned managed process while leaving its process and runtime config untouched | `6d053cb2` | Maintainer focused test and formatting verification pending |
+
+| 2026-12-19 | Phase 5 | Status now treats a not-yet-created managed-core directory as an empty inventory instead of failing; filesystem errors other than NotFound remain visible | `e2b832e3`, `a873dad1` | Missing-directory regression pending |
+| 2026-12-19 | Phase 5 | Added regression coverage for status before any managed core has been installed | `d6997ea6` | Focused tests pending |
