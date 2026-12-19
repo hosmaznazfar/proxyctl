@@ -161,15 +161,17 @@ pub(crate) fn validate_for_core(
             "{core} does not support the Xray-only TLS fingerprints"
         )));
     }
-    if node
-        .option_entries
-        .iter()
-        .any(|entry| entry.key == "finalmask")
-        && !capabilities.xray_finalmask
-    {
-        return Err(Compatibility::unsupported(format!(
-            "{core} does not support the Xray finalmask stream setting"
-        )));
+    if node.option("finalmask").is_some() && !capabilities.xray_finalmask {
+        // Mihomo supports this link's XHTTP transport but not Xray's optional
+        // FinalMask extension. Permit the base XHTTP profile; import reporting
+        // emits an explicit warning that FinalMask is omitted.
+        let can_run_without_finalmask = capabilities.xhttp
+            && option_string(node, "type") == Some("xhttp");
+        if !can_run_without_finalmask {
+            return Err(Compatibility::unsupported(format!(
+                "{core} does not support this XHTTP transport and Xray FinalMask settings"
+            )));
+        }
     }
     if node.option_entries.iter().any(|entry| {
         matches!(
