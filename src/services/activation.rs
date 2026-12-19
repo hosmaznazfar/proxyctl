@@ -1050,6 +1050,17 @@ fn stop_orphaned_managed_core(
     managed_root: &Path,
     core: CoreId,
 ) -> anyhow::Result<()> {
+    ensure!(
+        ![
+            "tun-session.json",
+            "tun-previous.json",
+            "tun-manifest.json",
+            "tun-transaction-journal.json",
+        ]
+        .iter()
+        .any(|marker| runtime.join(marker).exists()),
+        "TUN lifecycle state is present; recover it with 'proxyctl tun stop' before updating a managed core"
+    );
     stop_orphaned_managed_processes_matching(runtime, managed_root, Some(core.as_str()))
 }
 
