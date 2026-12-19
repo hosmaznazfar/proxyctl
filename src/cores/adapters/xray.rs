@@ -12,8 +12,8 @@ use crate::{
 use super::{
     CoreAdapter, json_config,
     shared::{
-        Compatibility, CoreCapabilities, GeneratedConfig, normalize_transport, option_string,
-        reality_options, tls_options, validate_for_core,
+        Compatibility, CoreCapabilities, GeneratedConfig, finalmask_options, normalize_transport,
+        option_string, reality_options, tls_options, validate_for_core,
     },
 };
 
@@ -315,11 +315,8 @@ impl CoreAdapter for XrayAdapter {
             outbound["streamSettings"]["security"] = json!("tls");
             outbound["streamSettings"]["tlsSettings"] = serde_json::Value::Object(tls_settings);
         }
-        if let Some(finalmask) = node
-            .option_entries
-            .iter()
-            .find(|entry| entry.key == "finalmask")
-            .map(|entry| entry.value.clone())
+        if let Some(finalmask) =
+            finalmask_options(node).map_err(anyhow::Error::msg)?
         {
             outbound["streamSettings"]["finalmask"] = finalmask;
         }
